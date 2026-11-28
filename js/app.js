@@ -101,7 +101,31 @@ function bindStaticUIEvents() {
 
 // Attach listeners immediately, then boot with a safety fallback timer
 bindStaticUIEvents();
+function dismissSplash() {
+    const el = document.getElementById('rs-splash-overlay');
+    if (!el || el.classList.contains('hidden')) return;
+    el.style.opacity = '0';
+    setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+    }, 350);
+}
 
+function playIntroSplash() {
+    if (sessionStorage.getItem('rs_splash_seen')) return;
+    const el = document.getElementById('rs-splash-overlay');
+    const vid = document.getElementById('rs-splash-video');
+    if (!el || !vid) return;
+
+    sessionStorage.setItem('rs_splash_seen', '1');
+    el.classList.remove('hidden');
+    el.classList.add('flex');
+
+    vid.onended = dismissSplash;
+    vid.onerror = dismissSplash;
+    vid.play().catch(dismissSplash);
+    setTimeout(dismissSplash, 3400);
+}
 (async function bootApp() {
     const statusEl = document.getElementById('boot-status');
     const fallbackTimer = setTimeout(() => {

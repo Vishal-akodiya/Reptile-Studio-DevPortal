@@ -5,6 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Reptile Studio — Live Studio Portal</title>
+  <link rel="icon" type="image/svg+xml" href="assets/brand/square-logo.svg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,6 +23,19 @@
             sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
             mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
           },
+          colors: {
+            emerald: {
+              300: '#ffaa66',
+              400: '#ff832b',
+              500: '#f26a09',
+              600: '#c85104',
+            },
+            amber: {
+              300: '#f1c75b',
+              400: '#dda01e',
+              500: '#c48912',
+            },
+          },
         },
       },
     };
@@ -38,7 +52,7 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="css/portal.css?v=4" />
+  <link rel="stylesheet" href="css/portal.css?v=8" />
 </head>
 
 <body
@@ -58,21 +72,6 @@
     class="hidden min-h-screen w-full relative flex items-center justify-center p-4 sm:p-6 bg-[#09090b]">
     <div class="absolute inset-0 portal-grid pointer-events-none opacity-60"></div>
     <div class="relative z-10 w-full max-w-[430px] space-y-4 animate-in">
-      <div class="flex flex-col items-center text-center mb-2">
-        <div class="w-12 h-12 rounded-xl bg-[#0f1014] border border-[#27272a] flex items-center justify-center mb-3">
-          <svg class="w-7 h-7" viewBox="0 0 32 32" fill="none">
-            <path d="M16 2.5L28 9.25V22.75L16 29.5L4 22.75V9.25L16 2.5Z" stroke="#3f3f46" stroke-width="1.5"
-              fill="#14151a" />
-            <path
-              d="M8.5 16C10.8 12.1 13.4 10.5 16 10.5C18.6 10.5 21.2 12.1 23.5 16C21.2 19.9 18.6 21.5 16 21.5C13.4 21.5 10.8 19.9 8.5 16Z"
-              stroke="#10b981" stroke-width="1.7" stroke-linejoin="round" />
-            <path d="M16 12.2L17.3 16L16 19.8L14.7 16L16 12.2Z" fill="#34d399" />
-          </svg>
-        </div>
-        <h1 class="text-xl font-semibold tracking-tight text-zinc-100">Reptile Studio</h1>
-        <p class="text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-500 mt-1">Internal Game Dev Portal</p>
-      </div>
-
       <!-- Supabase Connection Box (Hidden once SUPABASE_URL & SUPABASE_PUBLISHABLE_KEY are hardcoded) -->
       <div id="supabase-config-card" class="hidden bg-[#0f1014] border border-emerald-500/30 rounded-xl p-5">
         <div class="flex items-center justify-between mb-3">
@@ -107,6 +106,13 @@
       </div>
 
       <div class="bg-[#0f1014] border border-[#27272a] rounded-xl p-6 shadow-2xl">
+        <!-- Branded Login Banner Header -->
+        <div class="flex flex-col items-center text-center mb-4">
+          <img src="assets/brand/small-banner.svg" alt="Reptile Studio Games"
+            class="w-full max-w-[260px] mx-auto rounded-xl mb-3 shadow-lg shadow-orange-500/15" />
+          <p class="text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-500">Internal Game Dev Portal</p>
+        </div>
+
         <div
           class="mb-4 px-3 py-2 rounded-lg bg-[#14151a] border border-[#27272a] flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
@@ -228,9 +234,12 @@
     <aside id="sidebar"
       class="fixed lg:sticky top-0 left-0 z-40 h-screen w-60 shrink-0 bg-[#0f1014] border-r border-[#27272a] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform">
       <div class="h-14 px-4 border-b border-[#27272a] flex items-center justify-between">
-        <button type="button" onclick="navigateTo('overview')" class="flex items-center gap-2 text-left">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-          <span class="text-sm font-semibold text-zinc-100">Reptile Studio</span>
+        <button type="button" onclick="navigateTo('overview')" class="flex items-center gap-2.5 text-left">
+          <div
+            class="w-7 h-7 rounded-lg bg-[#f26a09] p-1 flex items-center justify-center shadow-md shadow-orange-500/20 shrink-0">
+            <img src="assets/brand/logo.svg" alt="Reptile Studio" class="w-full h-full object-contain" />
+          </div>
+          <span class="text-sm font-semibold tracking-tight text-zinc-100">Reptile Studio</span>
         </button>
         <button type="button" onclick="toggleMobileSidebar(false)" class="lg:hidden p-1 text-zinc-400">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -371,14 +380,14 @@
     class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"></div>
 
   <!-- Ordered scripts (no missing functions) -->
-  <script src="js/config.js?v=6"></script>
-  <script src="js/auth.js?v=6"></script>
-  <script src="js/db.js?v=6"></script>
-  <script src="js/viewer.js?v=6"></script>
-  <script src="js/ui.js?v=6"></script>
-  <script src="js/views.js?v=6"></script>
-  <script src="js/ai-agent.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="js/config.js?v=8"></script>
+  <script src="js/auth.js?v=8"></script>
+  <script src="js/db.js?v=8"></script>
+  <script src="js/viewer.js?v=8"></script>
+  <script src="js/ui.js?v=8"></script>
+  <script src="js/views.js?v=8"></script>
+  <script src="js/ai-agent.js?v=8"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 
 </html>

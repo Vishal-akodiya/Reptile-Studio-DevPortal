@@ -1,12 +1,24 @@
+:root {
+    --rs-orange: #f26a09;
+    --rs-orange-bright: #ff832b;
+    --rs-orange-deep: #c85104;
+    --rs-gold: #dda01e;
+}
+
 * {
     scrollbar-width: thin;
-    scrollbar-color: #27272a #09090b;
+    scrollbar-color: #3f2718 #09090b;
+}
+
+::selection {
+    background-color: rgba(242, 106, 9, 0.35);
+    color: #fff7ed;
 }
 
 .portal-grid {
     background-image:
-        linear-gradient(to right, rgba(39, 39, 42, 0.28) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(39, 39, 42, 0.28) 1px, transparent 1px);
+        linear-gradient(to right, rgba(242, 106, 9, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(242, 106, 9, 0.08) 1px, transparent 1px);
     background-size: 40px 40px;
 }
 
@@ -16,18 +28,18 @@
 }
 
 .kanban-drop-active {
-    border-color: rgba(16, 185, 129, 0.6) !important;
-    background-color: rgba(16, 185, 129, 0.06) !important;
+    border-color: rgba(242, 106, 9, 0.7) !important;
+    background-color: rgba(242, 106, 9, 0.08) !important;
 }
 
 .asset-drop-active {
-    border-color: rgba(16, 185, 129, 0.85) !important;
-    background-color: rgba(16, 185, 129, 0.08) !important;
+    border-color: rgba(242, 106, 9, 0.85) !important;
+    background-color: rgba(242, 106, 9, 0.09) !important;
 }
 
 .folder-drop-active {
-    border-color: rgba(16, 185, 129, 0.9) !important;
-    background-color: rgba(16, 185, 129, 0.12) !important;
+    border-color: rgba(242, 106, 9, 0.95) !important;
+    background-color: rgba(242, 106, 9, 0.14) !important;
     transform: scale(1.01);
 }
 
@@ -45,4 +57,8 @@
 
 .animate-in {
     animation: fadeSlideUp 0.16s ease-out forwards;
+}
+
+#rs-splash-overlay {
+    transition: opacity 0.35s ease;
 }
