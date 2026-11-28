@@ -124,6 +124,31 @@ function formatActionCardDetails(action) {
                 ].filter(Boolean),
                 body: a.description || '',
             };
+        case 'update_task': {
+            const task = db.tasks.find((t) => t.id === a.task_id);
+            const changes = [];
+            if (typeof a.title === 'string' && a.title.trim()) changes.push(`Title → "${a.title.trim()}"`);
+            if (typeof a.priority === 'string' && a.priority) changes.push(`Priority → ${a.priority}`);
+            if (typeof a.discipline === 'string' && a.discipline) changes.push(`Discipline → ${a.discipline}`);
+            if (a.due_date !== undefined) changes.push(`Due → ${a.due_date || 'None'}`);
+            if (a.assignee_id !== undefined) {
+                const memberName = a.assignee_id ? (getProfileById(a.assignee_id)?.display_name || 'Member') : 'Unassigned';
+                changes.push(`Assignee → ${memberName}`);
+            }
+            if (a.project_id !== undefined) {
+                const pName = a.project_id ? (getProjectById(a.project_id)?.name || 'Project') : 'General Studio';
+                changes.push(`Project → ${pName}`);
+            }
+            if (typeof a.description === 'string') changes.push('Notes updated');
+
+            return {
+                badge: 'Update Task',
+                color: 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10',
+                title: task ? task.title : `Task ${a.task_id || ''}`,
+                meta: changes.length ? changes : ['No field changes specified'],
+                body: typeof a.description === 'string' ? a.description : '',
+            };
+        }
         case 'update_task_status': {
             const task = db.tasks.find((t) => t.id === a.task_id);
             return {
@@ -229,6 +254,20 @@ async function executeAIAction(msgId, actionId) {
                 category: a.category || 'Rule',
                 content: String(a.content || '').trim(),
             });
+        } else if (action.name === 'update_task') {
+            const existing = db.tasks.find((t) => t.id === a.task_id);
+            if (!existing) throw new Error('Task not found in current studio state.');
+
+            const patch = {};
+            if (typeof a.title === 'string' && a.title.trim()) patch.title = a.title.trim();
+            if (typeof a.description === 'string') patch.description = a.description.trim();
+            if (TASK_PRIORITIES.includes(a.priority)) patch.priority = a.priority;
+            if (TASK_DISCIPLINES.includes(a.discipline)) patch.discipline = a.discipline;
+            if (a.due_date !== undefined) patch.due_date = toNullableDate(a.due_date);
+            if (a.assignee_id !== undefined) patch.assignee_id = toNullableUuid(a.assignee_id);
+            if (a.project_id !== undefined) patch.project_id = toNullableUuid(a.project_id);
+
+            await saveTask({ ...existing, ...patch }, existing.id);
         } else {
             throw new Error(`Unsupported tool: ${action.name}`);
         }
