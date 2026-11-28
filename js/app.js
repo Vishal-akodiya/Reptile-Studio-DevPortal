@@ -117,15 +117,23 @@ function playIntroSplash() {
     const vid = document.getElementById('rs-splash-video');
     if (!el || !vid) return;
 
-    sessionStorage.setItem('rs_splash_seen', '1');
+    el.style.opacity = '1';
     el.classList.remove('hidden');
     el.classList.add('flex');
 
+    vid.muted = true;
+    vid.currentTime = 0;
+
     vid.onended = dismissSplash;
     vid.onerror = dismissSplash;
-    vid.play().catch(dismissSplash);
-    setTimeout(dismissSplash, 3400);
+    vid.play()
+        .then(() => sessionStorage.setItem('rs_splash_seen', '1'))
+        .catch(dismissSplash);
+    setTimeout(dismissSplash, 3600);
 }
+
+playIntroSplash();
+
 (async function bootApp() {
     const statusEl = document.getElementById('boot-status');
     const fallbackTimer = setTimeout(() => {
