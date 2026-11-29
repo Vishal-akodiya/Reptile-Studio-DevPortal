@@ -942,9 +942,7 @@ function renderTeamView() {
         (m) => `
               <div class="p-4 rounded-xl bg-[#09090b] border border-[#27272a] flex flex-col justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
-                  <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-xs font-semibold flex items-center justify-center shrink-0">
-                    ${escapeHtml(getInitials(m.display_name))}
-                  </div>
+                  ${avatarHtml(m, 'w-9 h-9 text-xs')}
                   <div class="min-w-0">
                     <div class="text-sm font-medium text-zinc-100 truncate">
                       ${escapeHtml(m.display_name)}

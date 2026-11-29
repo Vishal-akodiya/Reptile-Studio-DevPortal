@@ -931,6 +931,17 @@ function openEditProfileModal(memberId) {
         <h3 class="text-sm font-semibold text-zinc-100">Edit Member Profile</h3>
         <button type="button" onclick="closeModal()" class="text-zinc-500 hover:text-zinc-200">✕</button>
       </div>
+      <div class="flex items-center gap-3 p-3 rounded-xl bg-[#09090b] border border-[#27272a]">
+        ${avatarHtml(m, 'w-11 h-11 text-sm')}
+        <div class="min-w-0 flex-1">
+          <div class="text-xs font-medium text-zinc-200 truncate">${escapeHtml(m.display_name)}</div>
+          <div class="text-[10px] font-mono text-zinc-500 truncate">@${escapeHtml(m.username)}</div>
+        </div>
+        ${m.id === currentProfile?.id
+      ? `<button type="button" id="edit-avatar-btn" class="px-2.5 py-1.5 rounded-lg bg-[#14151a] border border-[#27272a] text-[11px] text-zinc-300 hover:border-emerald-500/40">Customize</button>`
+      : ''
+    }
+      </div>
       <div>
         <label class="block text-xs text-zinc-400 mb-1">Display Name *</label>
         <input name="display_name" required value="${escapeHtml(m.display_name)}" class="w-full bg-[#09090b] border border-[#27272a] rounded-lg px-3 py-2 text-sm text-zinc-100 outline-none" />
@@ -962,4 +973,157 @@ function openEditProfileModal(memberId) {
       studio_title: f.studio_title.value.trim(),
     });
   });
+
+  document.getElementById('edit-avatar-btn')?.addEventListener('click', () => {
+    closeModal();
+    openAvatarStudio();
+  });
+}
+
+// --- Avatar Studio ---
+function openAvatarStudio() {
+  if (!currentProfile) return;
+  const member = getProfileById(currentProfile.id) || currentProfile;
+  let draft = Object.assign({}, getAvatarConfig(member));
+
+  openModal(`
+    <div class="p-5 space-y-4">
+      <div class="flex items-center justify-between pb-2 border-b border-[#27272a]">
+        <div>
+          <h3 class="text-sm font-semibold text-zinc-100">Customize Avatar</h3>
+          <p class="text-[11px] text-zinc-500 mt-0.5">${escapeHtml(member.display_name)} · @${escapeHtml(member.username || 'member')}</p>
+        </div>
+        <button type="button" onclick="closeModal()" class="text-zinc-500 hover:text-zinc-200">✕</button>
+      </div>
+
+      <div class="flex items-center gap-4 p-4 rounded-xl bg-[#09090b] border border-[#27272a]">
+        <span id="avatar-preview-el"></span>
+        <div class="min-w-0">
+          <div class="text-sm font-medium text-zinc-100 truncate">${escapeHtml(member.display_name)}</div>
+          <div class="text-[11px] font-mono text-zinc-500 truncate">${escapeHtml(member.studio_title || 'Studio')}</div>
+          <div class="text-[10px] text-zinc-600 mt-1">Initials, icon, gradient and frame.</div>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs text-zinc-400 mb-1.5">Gradient</label>
+        <div class="grid grid-cols-8 gap-2">
+          ${AVATAR_GRADIENTS.map(
+    (g) => `<button type="button" data-avatar-gradient="${g.id}" title="${g.label}"
+              class="rs-gradient-swatch h-8 rounded-lg border border-[#27272a] transition hover:scale-105"
+              style="background:linear-gradient(145deg, ${g.from}, ${g.to})"></button>`
+  ).join('')}
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs text-zinc-400 mb-1.5">Icon</label>
+        <div class="grid grid-cols-7 gap-2">
+          <button type="button" data-avatar-emoji="" title="Use initials"
+            class="rs-emoji-pick h-9 rounded-lg bg-[#14151a] border border-[#27272a] text-[10px] font-mono text-zinc-300 transition hover:border-emerald-500/40">Aa</button>
+          ${AVATAR_EMOJIS.map(
+    (e) => `<button type="button" data-avatar-emoji="${e}" title="Use ${e}"
+            class="rs-emoji-pick h-9 rounded-lg bg-[#14151a] border border-[#27272a] text-base transition hover:border-emerald-500/40">${e}</button>`
+  ).join('')}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1.5">Shape</label>
+          <div class="flex gap-2">
+            ${AVATAR_SHAPES.map(
+    (s) => `<button type="button" data-avatar-shape="${s}"
+              class="rs-shape-pick flex-1 py-1.5 rounded-lg bg-[#09090b] border border-[#27272a] text-[11px] capitalize text-zinc-300 transition hover:border-emerald-500/40">${s}</button>`
+  ).join('')}
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1.5">Frame</label>
+          <div class="flex gap-2">
+            ${AVATAR_FRAMES.map(
+    (f) => `<button type="button" data-avatar-frame="${f}"
+              class="rs-frame-pick flex-1 py-1.5 rounded-lg bg-[#09090b] border border-[#27272a] text-[11px] capitalize text-zinc-300 transition hover:border-emerald-500/40">${f}</button>`
+  ).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-[#27272a]">
+        <button type="button" id="avatar-reset-btn" class="text-[11px] text-zinc-500 hover:text-red-400">Reset to default</button>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-lg text-xs bg-[#14151a] border border-[#27272a] text-zinc-300">Cancel</button>
+          <button type="button" id="avatar-save-btn" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950">Save Avatar</button>
+        </div>
+      </div>
+    </div>
+  `, 'max-w-lg');
+
+  const previewEl = document.getElementById('avatar-preview-el');
+  const syncPicks = () => {
+    document.querySelectorAll('[data-avatar-gradient]').forEach((btn) => {
+      const on = btn.dataset.avatarGradient === draft.gradient;
+      btn.classList.toggle('ring-2', on);
+      btn.classList.toggle('ring-emerald-400', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-avatar-emoji]').forEach((btn) => {
+      const on = btn.dataset.avatarEmoji === draft.emoji;
+      btn.classList.toggle('border-emerald-400', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-avatar-shape]').forEach((btn) => {
+      const on = btn.dataset.avatarShape === draft.shape;
+      btn.classList.toggle('border-emerald-400', on);
+      btn.classList.toggle('text-emerald-300', on);
+    });
+    document.querySelectorAll('[data-avatar-frame]').forEach((btn) => {
+      const on = btn.dataset.avatarFrame === draft.frame;
+      btn.classList.toggle('border-emerald-400', on);
+      btn.classList.toggle('text-emerald-300', on);
+    });
+  };
+  const paint = () => {
+    paintAvatarEl(previewEl, draft, member, 'w-16 h-16 text-xl');
+    syncPicks();
+  };
+
+  document.querySelectorAll('[data-avatar-gradient]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draft.gradient = btn.dataset.avatarGradient;
+      paint();
+    });
+  });
+  document.querySelectorAll('[data-avatar-emoji]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draft.emoji = btn.dataset.avatarEmoji;
+      paint();
+    });
+  });
+  document.querySelectorAll('[data-avatar-shape]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draft.shape = btn.dataset.avatarShape;
+      paint();
+    });
+  });
+  document.querySelectorAll('[data-avatar-frame]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draft.frame = btn.dataset.avatarFrame;
+      paint();
+    });
+  });
+  document.getElementById('avatar-reset-btn').addEventListener('click', () => {
+    draft = Object.assign({}, AVATAR_DEFAULT);
+    paint();
+  });
+  document.getElementById('avatar-save-btn').addEventListener('click', async () => {
+    const btn = document.getElementById('avatar-save-btn');
+    if (btn) btn.disabled = true;
+    closeModal();
+    await saveAvatarConfig(Object.assign({}, draft));
+    showToast('Avatar updated', 'success');
+    renderCurrentView();
+  });
+
+  paint();
 }

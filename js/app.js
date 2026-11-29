@@ -1,4 +1,12 @@
 function bindStaticUIEvents() {
+    // Live avatar preview while completing the studio profile
+    const setupNameInput = document.querySelector('#profile-setup-form input[name="display_name"]');
+    setupNameInput?.addEventListener('input', () => {
+        const preview = document.getElementById('setup-avatar-preview');
+        if (!preview) return;
+        paintAvatarEl(preview, Object.assign({}, AVATAR_DEFAULT, { emoji: '' }), { display_name: setupNameInput.value.trim() }, 'w-11 h-11 text-sm shrink-0');
+    });
+
     // Complete Studio Profile submit
     document.getElementById('profile-setup-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -120,6 +128,8 @@ function playIntroSplash() {
     el.style.opacity = '1';
     el.classList.remove('hidden');
     el.classList.add('flex');
+    syncIntroSoundUI();
+    startIntroSound();
 
     vid.muted = true;
     vid.currentTime = 0;
@@ -129,7 +139,165 @@ function playIntroSplash() {
     vid.play()
         .then(() => sessionStorage.setItem('rs_splash_seen', '1'))
         .catch(dismissSplash);
-    setTimeout(dismissSplash, 3600);
+    setTimeout(dismissSplash, 4200);
+}
+
+// --- Intro sound (synthesized with Web Audio, no asset download) ---
+const INTRO_SOUND_KEY = 'rs_intro_sound';
+let rsAudioCtx = null;
+
+function introSoundEnabled() {
+    try {
+        return localStorage.getItem(INTRO_SOUND_KEY) !== 'off';
+    } catch (err) {
+        return true;
+    }
+}
+
+function syncIntroSoundUI() {
+    const enabled = introSoundEnabled();
+    const label = document.getElementById('rs-splash-sound-label');
+    if (label) label.textContent = enabled ? 'Sound on' : 'Sound off';
+    const btn = document.getElementById('rs-splash-sound');
+    if (btn) {
+        btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+        btn.style.opacity = enabled ? '1' : '0.6';
+    }
+}
+
+function toggleIntroSound() {
+    const next = !introSoundEnabled();
+    try {
+        localStorage.setItem(INTRO_SOUND_KEY, next ? 'on' : 'off');
+    } catch (err) { /* private mode */ }
+    syncIntroSoundUI();
+    if (next) {
+        getIntroAudioContext();
+        playIntroSound();
+        showToast('Intro sound on', 'info');
+    } else {
+        showToast('Intro sound muted', 'info');
+    }
+}
+
+function getIntroAudioContext() {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return null;
+    if (!rsAudioCtx) {
+        try {
+            rsAudioCtx = new Ctor();
+        } catch (err) {
+            console.warn('[Reptile Studio] Web Audio unavailable:', err);
+            rsAudioCtx = null;
+        }
+    }
+    return rsAudioCtx;
+}
+
+async function playIntroSound() {
+    if (!introSoundEnabled()) return;
+    const ctx = getIntroAudioContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+        try {
+            await ctx.resume();
+        } catch (err) {
+            return;
+        }
+    }
+    if (ctx.state !== 'running') return;
+
+    const t0 = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.5, t0);
+    master.connect(ctx.destination);
+
+    // 1. Airy riser — filtered noise sweeping upward
+    const riserDur = 1.5;
+    const frames = Math.floor(ctx.sampleRate * riserDur);
+    const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i += 1) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 1.1;
+    band.frequency.setValueAtTime(320, t0);
+    band.frequency.exponentialRampToValueAtTime(5400, t0 + riserDur);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.0001, t0);
+    noiseGain.gain.exponentialRampToValueAtTime(0.16, t0 + riserDur * 0.8);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, t0 + riserDur);
+    noise.connect(band);
+    band.connect(noiseGain);
+    noiseGain.connect(master);
+    noise.start(t0);
+    noise.stop(t0 + riserDur);
+
+    // 2. Impact — low sub drop right as the logo lands
+    const hit = t0 + 0.85;
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(140, hit);
+    sub.frequency.exponentialRampToValueAtTime(44, hit + 0.55);
+    const subGain = ctx.createGain();
+    subGain.gain.setValueAtTime(0.0001, hit);
+    subGain.gain.exponentialRampToValueAtTime(0.4, hit + 0.02);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, hit + 0.8);
+    sub.connect(subGain);
+    subGain.connect(master);
+    sub.start(hit);
+    sub.stop(hit + 0.85);
+
+    // 3. Studio chime — falling arpeggio in the brand key
+    [523.25, 659.25, 987.77].forEach((freq, index) => {
+        const at = hit + index * 0.12;
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, at);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.1, at + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 1.1);
+        osc.connect(gain);
+        gain.connect(master);
+        osc.start(at);
+        osc.stop(at + 1.15);
+    });
+
+    // 4. Soft pad underneath the splash
+    const pad = ctx.createOscillator();
+    pad.type = 'sine';
+    pad.frequency.setValueAtTime(130.81, t0);
+    const padGain = ctx.createGain();
+    padGain.gain.setValueAtTime(0.0001, t0);
+    padGain.gain.exponentialRampToValueAtTime(0.07, t0 + 0.4);
+    padGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.4);
+    pad.connect(padGain);
+    padGain.connect(master);
+    pad.start(t0);
+    pad.stop(t0 + 2.5);
+}
+
+function startIntroSound() {
+    if (!introSoundEnabled()) return;
+    const ctx = getIntroAudioContext();
+    if (!ctx) return;
+    if (ctx.state === 'running') {
+        playIntroSound();
+        return;
+    }
+    // Browsers block audio until a gesture: play on the first interaction.
+    const unlock = () => {
+        window.removeEventListener('pointerdown', unlock);
+        window.removeEventListener('keydown', unlock);
+        window.removeEventListener('touchstart', unlock);
+        playIntroSound();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    window.addEventListener('touchstart', unlock, { once: true });
 }
 
 playIntroSplash();

@@ -190,3 +190,124 @@ function getFolderPathLabel(folderId) {
 function refreshIcons() {
     if (window.lucide) lucide.createIcons();
 }
+
+// --- Avatar customization ---------------------------------------------------
+const AVATAR_GRADIENTS = [
+    { id: 'ember', label: 'Ember', from: '#ffa15c', to: '#c85104', fg: '#2a0d02' },
+    { id: 'sunset', label: 'Sunset', from: '#ff9f43', to: '#ef4444', fg: '#2a0805' },
+    { id: 'gold', label: 'Gold', from: '#f7d98a', to: '#c48912', fg: '#2b1d02' },
+    { id: 'jade', label: 'Jade', from: '#6ee7b7', to: '#0f766e', fg: '#03251f' },
+    { id: 'ocean', label: 'Ocean', from: '#67e8f9', to: '#1d4ed8', fg: '#04203a' },
+    { id: 'violet', label: 'Violet', from: '#c4b5fd', to: '#6d28d9', fg: '#170a33' },
+    { id: 'rose', label: 'Rose', from: '#fda4af', to: '#be123c', fg: '#2d0611' },
+    { id: 'mono', label: 'Mono', from: '#a1a1aa', to: '#27272a', fg: '#f4f4f5' },
+];
+const AVATAR_EMOJIS = ['🦎', '🐊', '🐍', '🦖', '🐢', '🥚', '🎮', '🎧', '💾', '🛠️', '⚡', '🌀'];
+const AVATAR_SHAPES = ['squircle', 'circle'];
+const AVATAR_FRAMES = ['ring', 'glow', 'none'];
+const AVATAR_LOCAL_PREFIX = 'rs_avatar_';
+const AVATAR_DEFAULT = { emoji: '', gradient: 'ember', shape: 'squircle', frame: 'ring' };
+
+function getAvatarGradient(id) {
+    return AVATAR_GRADIENTS.find((g) => g.id === id) || AVATAR_GRADIENTS[0];
+}
+
+function getAvatarConfig(profileOrId) {
+    const id = typeof profileOrId === 'string' ? profileOrId : profileOrId?.id || null;
+    const profile = profileOrId && typeof profileOrId === 'object' ? profileOrId : getProfileById(id);
+    let local = null;
+    if (id) {
+        try {
+            local = JSON.parse(localStorage.getItem(AVATAR_LOCAL_PREFIX + id) || 'null');
+        } catch (err) {
+            local = null;
+        }
+    }
+    const fromProfile = profile && profile.avatar && typeof profile.avatar === 'object' ? profile.avatar : null;
+    const cfg = Object.assign({}, AVATAR_DEFAULT, local || {}, fromProfile || {});
+    if (!AVATAR_GRADIENTS.some((g) => g.id === cfg.gradient)) cfg.gradient = AVATAR_DEFAULT.gradient;
+    if (!AVATAR_SHAPES.includes(cfg.shape)) cfg.shape = AVATAR_DEFAULT.shape;
+    if (!AVATAR_FRAMES.includes(cfg.frame)) cfg.frame = AVATAR_DEFAULT.frame;
+    cfg.emoji = typeof cfg.emoji === 'string' ? cfg.emoji : '';
+    return cfg;
+}
+
+function avatarStyleVars(cfg) {
+    const g = getAvatarGradient(cfg.gradient);
+    return `--rs-av-from:${g.from};--rs-av-to:${g.to};--rs-av-fg:${g.fg};`;
+}
+
+function avatarClassNames(cfg, sizeClasses) {
+    return [
+        'rs-avatar',
+        sizeClasses,
+        cfg.shape === 'circle' ? 'rounded-full' : 'rounded-xl',
+        cfg.frame === 'glow' ? 'rs-avatar--glow' : '',
+        cfg.frame === 'ring' ? 'rs-avatar--ring' : '',
+        'flex items-center justify-center font-mono font-semibold',
+    ]
+        .filter(Boolean)
+        .join(' ');
+}
+
+function paintAvatarEl(el, cfg, profile, sizeClasses) {
+    if (!el) return;
+    el.className = avatarClassNames(cfg, sizeClasses);
+    el.setAttribute('style', avatarStyleVars(cfg));
+    el.textContent = cfg.emoji || getInitials(profile?.display_name || '');
+    if (profile?.display_name) el.title = profile.display_name;
+}
+
+function decorateAvatarEl(el, profile, sizeClasses) {
+    paintAvatarEl(el, getAvatarConfig(profile), profile, sizeClasses);
+}
+
+function avatarHtml(profile, sizeClasses = 'w-9 h-9 text-xs', extra = '') {
+    const cfg = getAvatarConfig(profile);
+    const label = escapeHtml(profile?.display_name || 'Member');
+    const content = escapeHtml(cfg.emoji || getInitials(profile?.display_name || ''));
+    return `<span class="${avatarClassNames(cfg, sizeClasses)} ${extra}" style="${avatarStyleVars(cfg)}" title="${label}">${content}</span>`;
+}
+
+function renderUserChrome(profile) {
+    const me = profile || currentProfile;
+    if (!me) return;
+    decorateAvatarEl(document.getElementById('topbar-avatar'), me, 'w-8 h-8 text-[10px] shrink-0');
+    decorateAvatarEl(document.getElementById('sidebar-avatar'), me, 'w-8 h-8 text-[10px] shrink-0');
+    const name = document.getElementById('topbar-user-name');
+    if (name) name.textContent = me.display_name || 'Member';
+    const handle = document.getElementById('topbar-user-handle');
+    if (handle) handle.textContent = '@' + (me.username || 'member');
+    const sideName = document.getElementById('sidebar-user-name');
+    if (sideName) sideName.textContent = me.display_name || 'Member';
+    const sideRole = document.getElementById('sidebar-user-role');
+    if (sideRole) sideRole.textContent = `${me.access_role || 'Member'} · ${me.studio_title || 'Studio'}`;
+}
+
+async function saveAvatarConfig(config) {
+    if (!currentProfile) return;
+    const id = currentProfile.id;
+    const profileSupportsAvatar = Object.prototype.hasOwnProperty.call(currentProfile, 'avatar');
+
+    try {
+        localStorage.setItem(AVATAR_LOCAL_PREFIX + id, JSON.stringify(config));
+    } catch (err) {
+        console.warn('[Reptile Studio] Could not cache avatar locally:', err);
+    }
+
+    currentProfile.avatar = config;
+    const idx = db.profiles.findIndex((p) => p.id === id);
+    if (idx >= 0) db.profiles[idx] = Object.assign({}, db.profiles[idx], { avatar: config });
+
+    renderUserChrome(currentProfile);
+
+    // Persist across devices only when the profiles table exposes an `avatar` column.
+    if (sb && profileSupportsAvatar) {
+        try {
+            const { error } = await sb.from('profiles').update({ avatar: config }).eq('id', id);
+            if (error) console.warn('[Reptile Studio] Avatar sync skipped:', error.message);
+        } catch (err) {
+            console.warn('[Reptile Studio] Avatar sync skipped:', err);
+        }
+    }
+}

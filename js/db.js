@@ -143,10 +143,7 @@ async function fetchAllData(showFeedback = false) {
         const refreshedMe = db.profiles.find((p) => p.id === currentSession?.user?.id);
         if (refreshedMe) {
             currentProfile = refreshedMe;
-            const avatarEl = document.getElementById('topbar-avatar');
-            const nameEl = document.getElementById('topbar-user-name');
-            if (avatarEl) avatarEl.textContent = getInitials(currentProfile.display_name);
-            if (nameEl) nameEl.textContent = currentProfile.display_name;
+            renderUserChrome(currentProfile);
         }
 
         if (isAdmin()) {

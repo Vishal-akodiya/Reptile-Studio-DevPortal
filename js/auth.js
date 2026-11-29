@@ -206,10 +206,7 @@ async function handleSessionChange(session) {
 
         activeUserId = currentSession.user.id;
         currentProfile = profile;
-        const avatarEl = document.getElementById('topbar-avatar');
-        const nameEl = document.getElementById('topbar-user-name');
-        if (avatarEl) avatarEl.textContent = getInitials(profile.display_name);
-        if (nameEl) nameEl.textContent = profile.display_name;
+        renderUserChrome(profile);
 
         showScreen('app-shell');
         await fetchAllData(false);
