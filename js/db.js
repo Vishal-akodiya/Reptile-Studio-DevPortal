@@ -680,6 +680,19 @@ async function updateMemberProfile(id, payload) {
     await fetchAllData(false);
 }
 
+async function setMemberAccessRole(memberId, newRole) {
+    const member = getProfileById(memberId);
+    if (!member) return;
+    const { error } = await sb.rpc('set_member_access_role', {
+        p_member_id: memberId,
+        p_role: newRole,
+    });
+    if (error) return showToast(`Role update failed: ${error.message}`, 'error');
+    await logActivity(newRole === 'Admin' ? 'promoted to Admin' : 'changed to Member', member.display_name);
+    showToast(`${member.display_name} is now ${newRole}`, 'success');
+    await fetchAllData(false);
+}
+
 async function addWhitelistEmail(email) {
     const clean = email.trim().toLowerCase();
     if (!clean || !clean.includes('@')) return showToast('Enter a valid email address', 'error');

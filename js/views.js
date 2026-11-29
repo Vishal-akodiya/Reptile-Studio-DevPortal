@@ -940,17 +940,37 @@ function renderTeamView() {
           ${db.profiles
       .map(
         (m) => `
-              <div class="p-4 rounded-xl bg-[#09090b] border border-[#27272a] flex items-center justify-between gap-3">
+              <div class="p-4 rounded-xl bg-[#09090b] border border-[#27272a] flex flex-col justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                   <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-xs font-semibold flex items-center justify-center shrink-0">
                     ${escapeHtml(getInitials(m.display_name))}
                   </div>
                   <div class="min-w-0">
-                    <div class="text-sm font-medium text-zinc-100 truncate">${escapeHtml(m.display_name)} <span class="text-[10px] font-mono text-emerald-400">${escapeHtml(m.access_role)}</span></div>
+                    <div class="text-sm font-medium text-zinc-100 truncate">
+                      ${escapeHtml(m.display_name)}
+                      <span class="ml-1 text-[10px] font-mono ${m.access_role === 'Admin' ? 'text-emerald-400' : 'text-zinc-500'}">${escapeHtml(m.access_role)}</span>
+                    </div>
                     <div class="text-xs text-zinc-500 truncate">${escapeHtml(m.studio_title)} · @${escapeHtml(m.username)}</div>
                   </div>
                 </div>
-                <button type="button" onclick="openEditProfileModal('${m.id}')" class="text-xs text-zinc-400 hover:text-emerald-400">Edit</button>
+                <div class="pt-2.5 border-t border-[#27272a] flex items-center justify-between gap-2">
+                  <button type="button" onclick="openEditProfileModal('${m.id}')" class="text-xs text-zinc-400 hover:text-emerald-400">Edit</button>
+                  ${isAdmin() && m.id !== currentProfile.id
+            ? `<button type="button"
+                          data-role-member-id="${m.id}"
+                          data-role-member-name="${escapeHtml(m.display_name)}"
+                          data-role-next="${m.access_role === 'Admin' ? 'Member' : 'Admin'}"
+                          class="px-2.5 py-1 rounded-md text-[11px] font-medium border transition ${m.access_role === 'Admin'
+              ? 'bg-[#14151a] border-[#27272a] text-zinc-400 hover:text-red-400'
+              : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+            }">
+                          ${m.access_role === 'Admin' ? 'Remove Admin' : 'Make Admin'}
+                        </button>`
+            : m.id === currentProfile.id
+              ? `<span class="text-[10px] font-mono text-zinc-600">You</span>`
+              : ''
+          }
+                </div>
               </div>`
       )
       .join('')}
@@ -1023,6 +1043,23 @@ function renderTeamView() {
 }
 
 function bindTeamEvents() {
+  document.querySelectorAll('[data-role-member-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const memberId = btn.dataset.roleMemberId;
+      const memberName = btn.dataset.roleMemberName;
+      const nextRole = btn.dataset.roleNext;
+      const promoting = nextRole === 'Admin';
+      openConfirmModal({
+        title: promoting ? 'Grant Admin Access' : 'Remove Admin Access',
+        message: promoting
+          ? `Make ${memberName} an Admin? They will get access to announcements, Discord webhooks, email whitelist, and member roles.`
+          : `Change ${memberName} back to Member?`,
+        confirmLabel: promoting ? 'Make Admin' : 'Change to Member',
+        danger: !promoting,
+        onConfirm: () => setMemberAccessRole(memberId, nextRole),
+      });
+    });
+  });
   document.querySelectorAll('[data-wh-form]').forEach((form) => {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
