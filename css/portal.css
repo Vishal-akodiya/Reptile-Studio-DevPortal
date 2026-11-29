@@ -203,6 +203,14 @@ select.rs-input:focus {
     transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
+.rs-avatar--photo {
+    background-image: var(--rs-av-image);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    color: transparent;
+}
+
 .rs-avatar--glow {
     box-shadow:
         0 0 0 1px rgba(255, 255, 255, 0.2),
@@ -344,32 +352,6 @@ button[class*="bg-emerald-500"]:hover {
     transition: opacity 0.35s ease;
 }
 
-.rs-splash-bar {
-    width: 40%;
-    animation: rsSplashProgress 2.6s cubic-bezier(0.4, 0, 0.2, 1) forwards,
-        rsSplashPulse 1.2s ease-in-out infinite alternate;
-}
-
-@keyframes rsSplashProgress {
-    from {
-        width: 4%;
-    }
-
-    to {
-        width: 100%;
-    }
-}
-
-@keyframes rsSplashPulse {
-    from {
-        opacity: 0.65;
-    }
-
-    to {
-        opacity: 1;
-    }
-}
-
 /* ---------- Motion ---------- */
 
 @keyframes fadeSlideUp {
@@ -413,9 +395,7 @@ button[class*="bg-emerald-500"]:hover {
 
 @media (prefers-reduced-motion: reduce) {
 
-    .animate-in,
-    .rs-splash-bar,
-    .rs-splash-bar::after {
+    .animate-in {
         animation: none;
     }
 }

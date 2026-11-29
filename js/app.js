@@ -129,6 +129,7 @@ function playIntroSplash() {
     el.classList.remove('hidden');
     el.classList.add('flex');
     syncIntroSoundUI();
+    primeIntroAudio();
     startIntroSound();
 
     vid.muted = true;
@@ -172,7 +173,7 @@ function toggleIntroSound() {
     } catch (err) { /* private mode */ }
     syncIntroSoundUI();
     if (next) {
-        getIntroAudioContext();
+        primeIntroAudio();
         playIntroSound();
         showToast('Intro sound on', 'info');
     } else {
@@ -213,7 +214,7 @@ async function playIntroSound() {
     master.connect(ctx.destination);
 
     // 1. Airy riser — filtered noise sweeping upward
-    const riserDur = 1.5;
+    const riserDur = 0.9;
     const frames = Math.floor(ctx.sampleRate * riserDur);
     const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -236,7 +237,7 @@ async function playIntroSound() {
     noise.stop(t0 + riserDur);
 
     // 2. Impact — low sub drop right as the logo lands
-    const hit = t0 + 0.85;
+    const hit = t0 + 0.45;
     const sub = ctx.createOscillator();
     sub.type = 'sine';
     sub.frequency.setValueAtTime(140, hit);
@@ -272,32 +273,53 @@ async function playIntroSound() {
     pad.frequency.setValueAtTime(130.81, t0);
     const padGain = ctx.createGain();
     padGain.gain.setValueAtTime(0.0001, t0);
-    padGain.gain.exponentialRampToValueAtTime(0.07, t0 + 0.4);
-    padGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.4);
+    padGain.gain.exponentialRampToValueAtTime(0.07, t0 + 0.3);
+    padGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.9);
     pad.connect(padGain);
     padGain.connect(master);
     pad.start(t0);
-    pad.stop(t0 + 2.5);
+    pad.stop(t0 + 2);
 }
 
+// Attempts to start the context immediately so the intro does not wait for a click.
+function primeIntroAudio() {
+    const ctx = getIntroAudioContext();
+    if (!ctx) return;
+    if (ctx.state === 'running') return;
+    ctx.resume().catch(() => { /* waits for a user gesture */ });
+}
+
+let introSoundPlayed = false;
+
 function startIntroSound() {
-    if (!introSoundEnabled()) return;
+    if (!introSoundEnabled() || introSoundPlayed) return;
     const ctx = getIntroAudioContext();
     if (!ctx) return;
     if (ctx.state === 'running') {
+        introSoundPlayed = true;
         playIntroSound();
         return;
     }
-    // Browsers block audio until a gesture: play on the first interaction.
+    // Try to resume right away (works when the browser already trusts the site).
+    ctx.resume().then(() => {
+        if (ctx.state === 'running' && !introSoundPlayed) {
+            introSoundPlayed = true;
+            playIntroSound();
+        }
+    }).catch(() => { /* still locked */ });
+
+    // Otherwise play the moment the first interaction unlocks audio.
     const unlock = () => {
-        window.removeEventListener('pointerdown', unlock);
-        window.removeEventListener('keydown', unlock);
-        window.removeEventListener('touchstart', unlock);
+        window.removeEventListener('pointerdown', unlock, true);
+        window.removeEventListener('keydown', unlock, true);
+        window.removeEventListener('touchstart', unlock, true);
+        if (introSoundPlayed) return;
+        introSoundPlayed = true;
         playIntroSound();
     };
-    window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('keydown', unlock, { once: true });
-    window.addEventListener('touchstart', unlock, { once: true });
+    window.addEventListener('pointerdown', unlock, { once: true, capture: true });
+    window.addEventListener('keydown', unlock, { once: true, capture: true });
+    window.addEventListener('touchstart', unlock, { once: true, capture: true });
 }
 
 playIntroSplash();

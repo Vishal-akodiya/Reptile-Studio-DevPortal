@@ -1001,31 +1001,30 @@ function openAvatarStudio() {
         <div class="min-w-0">
           <div class="text-sm font-medium text-zinc-100 truncate">${escapeHtml(member.display_name)}</div>
           <div class="text-[11px] font-mono text-zinc-500 truncate">${escapeHtml(member.studio_title || 'Studio')}</div>
-          <div class="text-[10px] text-zinc-600 mt-1">Initials, icon, gradient and frame.</div>
+          <div class="text-[10px] text-zinc-600 mt-1">Upload a photo, then pick a shape and frame.</div>
         </div>
       </div>
 
       <div>
-        <label class="block text-xs text-zinc-400 mb-1.5">Gradient</label>
-        <div class="grid grid-cols-8 gap-2">
-          ${AVATAR_GRADIENTS.map(
-    (g) => `<button type="button" data-avatar-gradient="${g.id}" title="${g.label}"
-              class="rs-gradient-swatch h-8 rounded-lg border border-[#27272a] transition hover:scale-105"
-              style="background:linear-gradient(145deg, ${g.from}, ${g.to})"></button>`
-  ).join('')}
+        <label class="block text-xs text-zinc-400 mb-1.5">Photo</label>
+        <div class="flex items-center gap-2">
+          <input type="file" id="avatar-image-input" accept="image/*" class="hidden" />
+          <button type="button" id="avatar-upload-btn"
+            class="flex-1 px-3 py-2 rounded-lg bg-[#14151a] border border-[#27272a] text-xs text-zinc-200 transition hover:border-emerald-500/40">Upload image</button>
+          <button type="button" id="avatar-remove-image-btn"
+            class="px-3 py-2 rounded-lg bg-[#09090b] border border-[#27272a] text-xs text-zinc-400 transition hover:text-red-400 ${draft.image ? '' : 'hidden'}">Remove</button>
         </div>
+        <p class="text-[10px] text-zinc-600 mt-1.5">PNG, JPG or WebP up to 8 MB. It is cropped to a square.</p>
       </div>
 
       <div>
-        <label class="block text-xs text-zinc-400 mb-1.5">Icon</label>
-        <div class="grid grid-cols-7 gap-2">
-          <button type="button" data-avatar-emoji="" title="Use initials"
-            class="rs-emoji-pick h-9 rounded-lg bg-[#14151a] border border-[#27272a] text-[10px] font-mono text-zinc-300 transition hover:border-emerald-500/40">Aa</button>
-          ${AVATAR_EMOJIS.map(
-    (e) => `<button type="button" data-avatar-emoji="${e}" title="Use ${e}"
-            class="rs-emoji-pick h-9 rounded-lg bg-[#14151a] border border-[#27272a] text-base transition hover:border-emerald-500/40">${e}</button>`
-  ).join('')}
+        <label class="block text-xs text-zinc-400 mb-1.5">Username</label>
+        <div class="flex items-center rounded-lg bg-[#09090b] border border-[#27272a]">
+          <span class="pl-3 text-xs font-mono text-zinc-500">@</span>
+          <input id="avatar-username-input" value="${escapeHtml(member.username || '')}" maxlength="32" spellcheck="false" autocomplete="off"
+            class="w-full bg-transparent px-2 py-2 text-xs font-mono text-zinc-100 outline-none" />
         </div>
+        <p class="text-[10px] text-zinc-600 mt-1.5">3–32 characters: lowercase letters, numbers, dot, dash or underscore.</p>
       </div>
 
       <div class="grid grid-cols-2 gap-3">
@@ -1061,17 +1060,6 @@ function openAvatarStudio() {
 
   const previewEl = document.getElementById('avatar-preview-el');
   const syncPicks = () => {
-    document.querySelectorAll('[data-avatar-gradient]').forEach((btn) => {
-      const on = btn.dataset.avatarGradient === draft.gradient;
-      btn.classList.toggle('ring-2', on);
-      btn.classList.toggle('ring-emerald-400', on);
-      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    document.querySelectorAll('[data-avatar-emoji]').forEach((btn) => {
-      const on = btn.dataset.avatarEmoji === draft.emoji;
-      btn.classList.toggle('border-emerald-400', on);
-      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
     document.querySelectorAll('[data-avatar-shape]').forEach((btn) => {
       const on = btn.dataset.avatarShape === draft.shape;
       btn.classList.toggle('border-emerald-400', on);
@@ -1088,17 +1076,27 @@ function openAvatarStudio() {
     syncPicks();
   };
 
-  document.querySelectorAll('[data-avatar-gradient]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      draft.gradient = btn.dataset.avatarGradient;
+  const imageInput = document.getElementById('avatar-image-input');
+  const removeImageBtn = document.getElementById('avatar-remove-image-btn');
+  document.getElementById('avatar-upload-btn').addEventListener('click', () => imageInput.click());
+  imageInput.addEventListener('change', async () => {
+    const file = imageInput.files && imageInput.files[0];
+    if (!file) return;
+    try {
+      draft.image = await resizeAvatarImage(file);
+      draft.emoji = '';
+      removeImageBtn?.classList.remove('hidden');
       paint();
-    });
+    } catch (err) {
+      showToast(err.message || 'Could not load that image', 'error');
+    } finally {
+      imageInput.value = '';
+    }
   });
-  document.querySelectorAll('[data-avatar-emoji]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      draft.emoji = btn.dataset.avatarEmoji;
-      paint();
-    });
+  removeImageBtn.addEventListener('click', () => {
+    draft.image = '';
+    removeImageBtn.classList.add('hidden');
+    paint();
   });
   document.querySelectorAll('[data-avatar-shape]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1114,14 +1112,38 @@ function openAvatarStudio() {
   });
   document.getElementById('avatar-reset-btn').addEventListener('click', () => {
     draft = Object.assign({}, AVATAR_DEFAULT);
+    removeImageBtn?.classList.add('hidden');
     paint();
   });
   document.getElementById('avatar-save-btn').addEventListener('click', async () => {
     const btn = document.getElementById('avatar-save-btn');
+    const usernameInput = document.getElementById('avatar-username-input');
+    const nextUsername = (usernameInput?.value || '').trim().toLowerCase();
+    const usernameChanged = nextUsername && nextUsername !== (member.username || '');
+    if (usernameChanged && !/^[a-z0-9._-]{3,32}$/.test(nextUsername)) {
+      showToast('Username must be 3-32 characters: a-z, 0-9, dot, dash or underscore.', 'error');
+      return;
+    }
     if (btn) btn.disabled = true;
+
+    if (usernameChanged) {
+      if (sb) {
+        const { error } = await sb.from('profiles').update({ username: nextUsername }).eq('id', member.id);
+        if (error) {
+          if (btn) btn.disabled = false;
+          showToast(`Username not saved: ${error.message}`, 'error');
+          return;
+        }
+      }
+      member.username = nextUsername;
+      const target = db.profiles.find((p) => p.id === member.id);
+      if (target) target.username = nextUsername;
+      if (currentProfile?.id === member.id) currentProfile.username = nextUsername;
+    }
+
     closeModal();
     await saveAvatarConfig(Object.assign({}, draft));
-    showToast('Avatar updated', 'success');
+    showToast(usernameChanged ? 'Profile updated' : 'Avatar updated', 'success');
     renderCurrentView();
   });
 

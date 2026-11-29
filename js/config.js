@@ -194,19 +194,13 @@ function refreshIcons() {
 // --- Avatar customization ---------------------------------------------------
 const AVATAR_GRADIENTS = [
     { id: 'ember', label: 'Ember', from: '#ffa15c', to: '#c85104', fg: '#2a0d02' },
-    { id: 'sunset', label: 'Sunset', from: '#ff9f43', to: '#ef4444', fg: '#2a0805' },
-    { id: 'gold', label: 'Gold', from: '#f7d98a', to: '#c48912', fg: '#2b1d02' },
-    { id: 'jade', label: 'Jade', from: '#6ee7b7', to: '#0f766e', fg: '#03251f' },
-    { id: 'ocean', label: 'Ocean', from: '#67e8f9', to: '#1d4ed8', fg: '#04203a' },
-    { id: 'violet', label: 'Violet', from: '#c4b5fd', to: '#6d28d9', fg: '#170a33' },
-    { id: 'rose', label: 'Rose', from: '#fda4af', to: '#be123c', fg: '#2d0611' },
-    { id: 'mono', label: 'Mono', from: '#a1a1aa', to: '#27272a', fg: '#f4f4f5' },
 ];
-const AVATAR_EMOJIS = ['🦎', '🐊', '🐍', '🦖', '🐢', '🥚', '🎮', '🎧', '💾', '🛠️', '⚡', '🌀'];
 const AVATAR_SHAPES = ['squircle', 'circle'];
 const AVATAR_FRAMES = ['ring', 'glow', 'none'];
 const AVATAR_LOCAL_PREFIX = 'rs_avatar_';
-const AVATAR_DEFAULT = { emoji: '', gradient: 'ember', shape: 'squircle', frame: 'ring' };
+const AVATAR_MAX_BYTES = 8 * 1024 * 1024;
+const AVATAR_IMAGE_SIZE = 320;
+const AVATAR_DEFAULT = { image: '', emoji: '', gradient: 'ember', shape: 'squircle', frame: 'ring' };
 
 function getAvatarGradient(id) {
     return AVATAR_GRADIENTS.find((g) => g.id === id) || AVATAR_GRADIENTS[0];
@@ -229,12 +223,56 @@ function getAvatarConfig(profileOrId) {
     if (!AVATAR_SHAPES.includes(cfg.shape)) cfg.shape = AVATAR_DEFAULT.shape;
     if (!AVATAR_FRAMES.includes(cfg.frame)) cfg.frame = AVATAR_DEFAULT.frame;
     cfg.emoji = typeof cfg.emoji === 'string' ? cfg.emoji : '';
+    cfg.image = isAvatarImage(cfg.image) ? cfg.image : '';
     return cfg;
+}
+
+function isAvatarImage(value) {
+    return typeof value === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(value);
+}
+
+// Center-crops and downscales an uploaded photo into a small square data URL.
+function resizeAvatarImage(file, size = AVATAR_IMAGE_SIZE) {
+    return new Promise((resolve, reject) => {
+        if (!file || !file.type || !file.type.startsWith('image/')) {
+            reject(new Error('Please choose an image file.'));
+            return;
+        }
+        if (file.size > AVATAR_MAX_BYTES) {
+            reject(new Error('Image is too large (max 8 MB).'));
+            return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read that image.'));
+        reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Could not open that image.'));
+            img.onload = () => {
+                const side = Math.min(img.width, img.height) || 1;
+                const sx = (img.width - side) / 2;
+                const sy = (img.height - side) / 2;
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+                try {
+                    resolve(canvas.toDataURL('image/jpeg', 0.85));
+                } catch (err) {
+                    reject(new Error('Could not process that image.'));
+                }
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    });
 }
 
 function avatarStyleVars(cfg) {
     const g = getAvatarGradient(cfg.gradient);
-    return `--rs-av-from:${g.from};--rs-av-to:${g.to};--rs-av-fg:${g.fg};`;
+    const photo = isAvatarImage(cfg.image) ? `--rs-av-image:url("${cfg.image}");` : '';
+    return `--rs-av-from:${g.from};--rs-av-to:${g.to};--rs-av-fg:${g.fg};${photo}`;
 }
 
 function avatarClassNames(cfg, sizeClasses) {
@@ -242,6 +280,7 @@ function avatarClassNames(cfg, sizeClasses) {
         'rs-avatar',
         sizeClasses,
         cfg.shape === 'circle' ? 'rounded-full' : 'rounded-xl',
+        cfg.image ? 'rs-avatar--photo' : '',
         cfg.frame === 'glow' ? 'rs-avatar--glow' : '',
         cfg.frame === 'ring' ? 'rs-avatar--ring' : '',
         'flex items-center justify-center font-mono font-semibold',
@@ -254,7 +293,7 @@ function paintAvatarEl(el, cfg, profile, sizeClasses) {
     if (!el) return;
     el.className = avatarClassNames(cfg, sizeClasses);
     el.setAttribute('style', avatarStyleVars(cfg));
-    el.textContent = cfg.emoji || getInitials(profile?.display_name || '');
+    el.textContent = cfg.image ? '' : cfg.emoji || getInitials(profile?.display_name || '');
     if (profile?.display_name) el.title = profile.display_name;
 }
 
@@ -265,7 +304,7 @@ function decorateAvatarEl(el, profile, sizeClasses) {
 function avatarHtml(profile, sizeClasses = 'w-9 h-9 text-xs', extra = '') {
     const cfg = getAvatarConfig(profile);
     const label = escapeHtml(profile?.display_name || 'Member');
-    const content = escapeHtml(cfg.emoji || getInitials(profile?.display_name || ''));
+    const content = cfg.image ? '' : escapeHtml(cfg.emoji || getInitials(profile?.display_name || ''));
     return `<span class="${avatarClassNames(cfg, sizeClasses)} ${extra}" style="${avatarStyleVars(cfg)}" title="${label}">${content}</span>`;
 }
 
