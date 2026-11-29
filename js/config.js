@@ -217,7 +217,13 @@ function getAvatarConfig(profileOrId) {
             local = null;
         }
     }
-    const fromProfile = profile && profile.avatar && typeof profile.avatar === 'object' ? profile.avatar : null;
+    let fromProfile = profile && profile.avatar && typeof profile.avatar === 'object' ? profile.avatar : null;
+    // Without a profiles.avatar column the config lives in the auth user metadata,
+    // which syncs across devices with no schema change.
+    if (!fromProfile && id && currentSession?.user?.id === id) {
+        const meta = currentSession.user.user_metadata?.avatar;
+        if (meta && typeof meta === 'object') fromProfile = meta;
+    }
     const cfg = Object.assign({}, AVATAR_DEFAULT, local || {}, fromProfile || {});
     if (!AVATAR_GRADIENTS.some((g) => g.id === cfg.gradient)) cfg.gradient = AVATAR_DEFAULT.gradient;
     if (!AVATAR_SHAPES.includes(cfg.shape)) cfg.shape = AVATAR_DEFAULT.shape;
@@ -340,13 +346,29 @@ async function saveAvatarConfig(config) {
 
     renderUserChrome(currentProfile);
 
-    // Persist across devices only when the profiles table exposes an `avatar` column.
-    if (sb && profileSupportsAvatar) {
+    if (!sb) return;
+
+    // Preferred: the profiles.avatar column (also lets teammates see it in the roster).
+    if (profileSupportsAvatar) {
         try {
             const { error } = await sb.from('profiles').update({ avatar: config }).eq('id', id);
-            if (error) console.warn('[Reptile Studio] Avatar sync skipped:', error.message);
+            if (!error) return;
+            console.warn('[Reptile Studio] Avatar column sync failed:', error.message);
         } catch (err) {
-            console.warn('[Reptile Studio] Avatar sync skipped:', err);
+            console.warn('[Reptile Studio] Avatar column sync failed:', err);
         }
+    }
+
+    // Fallback: auth user metadata, so it still follows the user across devices.
+    try {
+        const { data, error } = await sb.auth.updateUser({ data: { avatar: config } });
+        if (error) {
+            console.warn('[Reptile Studio] Avatar metadata sync skipped:', error.message);
+            return;
+        }
+        if (data?.user && currentSession) currentSession.user = data.user;
+        renderUserChrome(currentProfile);
+    } catch (err) {
+        console.warn('[Reptile Studio] Avatar metadata sync skipped:', err);
     }
 }
