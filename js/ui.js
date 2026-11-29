@@ -996,6 +996,13 @@ function openAvatarStudio() {
         <button type="button" onclick="closeModal()" class="text-zinc-500 hover:text-zinc-200">✕</button>
       </div>
 
+      ${Object.prototype.hasOwnProperty.call(member, 'avatar')
+      ? ''
+      : `<div class="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[10px] leading-relaxed text-amber-300/90">
+            Supabase sync is off: the <span class="font-mono">profiles.avatar</span> column is missing. Run
+            <span class="font-mono">supabase/avatar.sql</span> in the Supabase SQL editor once, then save again.
+          </div>`}
+
       <div class="flex items-center gap-4 p-4 rounded-xl bg-[#09090b] border border-[#27272a]">
         <span id="avatar-preview-el"></span>
         <div class="min-w-0">
@@ -1142,8 +1149,12 @@ function openAvatarStudio() {
     }
 
     closeModal();
-    await saveAvatarConfig(Object.assign({}, draft));
-    showToast(usernameChanged ? 'Profile updated' : 'Avatar updated', 'success');
+    const result = await saveAvatarConfig(Object.assign({}, draft));
+    if (result.saved) {
+      showToast(usernameChanged ? 'Profile updated' : 'Avatar updated', 'success');
+    } else if (result.reason === 'missing-column') {
+      showToast('Saved on this device. Run supabase/avatar.sql in Supabase to sync it everywhere.', 'info');
+    }
     renderCurrentView();
   });
 

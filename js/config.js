@@ -217,13 +217,7 @@ function getAvatarConfig(profileOrId) {
             local = null;
         }
     }
-    let fromProfile = profile && profile.avatar && typeof profile.avatar === 'object' ? profile.avatar : null;
-    // Without a profiles.avatar column the config lives in the auth user metadata,
-    // which syncs across devices with no schema change.
-    if (!fromProfile && id && currentSession?.user?.id === id) {
-        const meta = currentSession.user.user_metadata?.avatar;
-        if (meta && typeof meta === 'object') fromProfile = meta;
-    }
+    const fromProfile = profile && profile.avatar && typeof profile.avatar === 'object' ? profile.avatar : null;
     const cfg = Object.assign({}, AVATAR_DEFAULT, local || {}, fromProfile || {});
     if (!AVATAR_GRADIENTS.some((g) => g.id === cfg.gradient)) cfg.gradient = AVATAR_DEFAULT.gradient;
     if (!AVATAR_SHAPES.includes(cfg.shape)) cfg.shape = AVATAR_DEFAULT.shape;
@@ -330,9 +324,8 @@ function renderUserChrome(profile) {
 }
 
 async function saveAvatarConfig(config) {
-    if (!currentProfile) return;
+    if (!currentProfile) return { saved: false, reason: 'no-profile' };
     const id = currentProfile.id;
-    const profileSupportsAvatar = Object.prototype.hasOwnProperty.call(currentProfile, 'avatar');
 
     try {
         localStorage.setItem(AVATAR_LOCAL_PREFIX + id, JSON.stringify(config));
@@ -346,29 +339,28 @@ async function saveAvatarConfig(config) {
 
     renderUserChrome(currentProfile);
 
-    if (!sb) return;
+    if (!sb) return { saved: false, reason: 'no-client' };
 
-    // Preferred: the profiles.avatar column (also lets teammates see it in the roster).
-    if (profileSupportsAvatar) {
-        try {
-            const { error } = await sb.from('profiles').update({ avatar: config }).eq('id', id);
-            if (!error) return;
-            console.warn('[Reptile Studio] Avatar column sync failed:', error.message);
-        } catch (err) {
-            console.warn('[Reptile Studio] Avatar column sync failed:', err);
-        }
-    }
-
-    // Fallback: auth user metadata, so it still follows the user across devices.
+    // Saved straight into Supabase so it follows the account on every device.
     try {
-        const { data, error } = await sb.auth.updateUser({ data: { avatar: config } });
-        if (error) {
-            console.warn('[Reptile Studio] Avatar metadata sync skipped:', error.message);
-            return;
-        }
-        if (data?.user && currentSession) currentSession.user = data.user;
-        renderUserChrome(currentProfile);
+        const { error } = await sb.from('profiles').update({ avatar: config }).eq('id', id);
+        if (!error) return { saved: true };
+
+        console.warn('[Reptile Studio] Avatar sync failed:', error.message);
+        const missingColumn =
+            error.code === '42703' ||
+            error.code === 'PGRST204' ||
+            (/column/i.test(error.message || '') && /avatar/i.test(error.message || ''));
+        showToast(
+            missingColumn
+                ? 'Avatar saved on this device only — add the profiles.avatar column in Supabase to sync it.'
+                : `Avatar sync failed: ${error.message}`,
+            'error'
+        );
+        return { saved: false, reason: missingColumn ? 'missing-column' : 'error' };
     } catch (err) {
-        console.warn('[Reptile Studio] Avatar metadata sync skipped:', err);
+        console.warn('[Reptile Studio] Avatar sync failed:', err);
+        showToast(`Avatar sync failed: ${err.message || err}`, 'error');
+        return { saved: false, reason: 'error' };
     }
 }
