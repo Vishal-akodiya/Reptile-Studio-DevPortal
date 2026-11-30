@@ -135,25 +135,49 @@ async function fetchAllData(showFeedback = false) {
         db.activity_logs = results[10].data || [];
         db.studio_ai_memories = results[11].data || [];
 
-        // Idea Vault lives in its own tables (supabase/ideas.sql). Missing tables must
-        // never break the rest of the portal, so failures are tolerated quietly.
+        // Idea Vault is optional. Query it independently so a missing vote/comment
+        // table never blocks ideas or the rest of the portal. Older installs used
+        // ideas_vote / ideas_comment, so support both the old and current names.
         const [ideasRes, votesRes, ideaCommentsRes] = await Promise.all([
-            sb.from('ideas').select('*').order('created_at', { ascending: false }),
-            sb.from('idea_votes').select('*'),
-            sb.from('idea_comments').select('*').order('created_at', { ascending: true }),
+            fetchIdeaTable(['ideas']),
+            fetchIdeaTable(['idea_votes', 'ideas_vote']),
+            fetchIdeaTable(['idea_comments', 'ideas_comment']),
         ]);
+        // Resolve legacy table spellings before opening the realtime channel.
+        if (!votesRes.error && votesRes.table) ideaVotesTable = votesRes.table;
+        if (!ideaCommentsRes.error && ideaCommentsRes.table) ideaCommentsTable = ideaCommentsRes.table;
+
         if (!ideasRes.error) {
-            db.ideas = ideasRes.data || [];
+            db.ideas = (ideasRes.data || []).slice().sort((a, b) =>
+                new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0)
+            );
+            ideasLoadError = null;
             if (!ideasAvailable) {
                 ideasAvailable = true;
                 subscribeIdeasRealtime();
             }
-        } else if (!ideasMigrationWarned) {
-            ideasMigrationWarned = true;
-            console.warn('[Reptile Studio] Idea Vault needs supabase/ideas.sql:', ideasRes.error.message);
+        } else {
+            const previousError = ideasLoadError;
+            ideasLoadError = ideasRes.error;
+            if (!previousError || previousError.code !== ideasRes.error.code || previousError.message !== ideasRes.error.message) {
+                console.warn('[Reptile Studio] Could not load public.ideas:', ideasRes.error);
+            }
         }
-        if (!votesRes.error) db.idea_votes = votesRes.data || [];
-        if (!ideaCommentsRes.error) db.idea_comments = ideaCommentsRes.data || [];
+
+        if (!votesRes.error) {
+            db.idea_votes = votesRes.data || [];
+        } else {
+            db.idea_votes = [];
+            console.warn('[Reptile Studio] Could not load Idea Vault votes:', votesRes.error);
+        }
+        if (!ideaCommentsRes.error) {
+            db.idea_comments = (ideaCommentsRes.data || []).slice().sort((a, b) =>
+                new Date(a.created_at || 0) - new Date(b.created_at || 0)
+            );
+        } else {
+            db.idea_comments = [];
+            console.warn('[Reptile Studio] Could not load Idea Vault comments:', ideaCommentsRes.error);
+        }
 
         // Reset currentFolderId if the folder was deleted
         if (filters.currentFolderId && !getFolderById(filters.currentFolderId)) {
@@ -232,13 +256,49 @@ function subscribeRealtime() {
 }
 
 let ideasAvailable = false;
-let ideasMigrationWarned = false;
+let ideasLoadError = null;
 let ideasChannel = null;
+let ideaVotesTable = 'idea_votes';
+let ideaCommentsTable = 'idea_comments';
+
+function isMissingSupabaseTable(error) {
+    const code = String(error?.code || '');
+    const message = String(error?.message || '');
+    return code === 'PGRST205' || code === '42P01' ||
+        /could not find the table .*schema cache|relation .* does not exist|table .* does not exist/i.test(message);
+}
+
+async function fetchIdeaTable(tableNames) {
+    let lastError = null;
+    for (const table of tableNames) {
+        const result = await sb.from(table).select('*');
+        if (!result.error) return { data: result.data || [], error: null, table };
+        lastError = result.error;
+        // Try the legacy spelling only when the current table genuinely is absent.
+        if (!isMissingSupabaseTable(result.error)) break;
+    }
+    return { data: null, error: lastError, table: null };
+}
+
+function describeIdeaVaultError(error) {
+    const code = error?.code ? ` (${error.code})` : '';
+    const message = error?.message || 'Unknown Supabase error';
+    if (isMissingSupabaseTable(error)) {
+        return `Supabase cannot find public.ideas${code}. Confirm the table is in the public schema and reload the API schema cache; run supabase/ideas.sql only if the table is genuinely missing. Details: ${message}`;
+    }
+    if (error?.code === '42501' || /permission denied|row-level security/i.test(message)) {
+        return `Supabase found public.ideas but denied access${code}. Check the SELECT grant and the ideas_read RLS policy. Details: ${message}`;
+    }
+    if (error?.code === '42703' || error?.code === 'PGRST204' || /column .* does not exist|could not find the .* column/i.test(message)) {
+        return `Supabase found public.ideas, but its columns do not match the portal schema${code}. Compare it with supabase/ideas.sql. Details: ${message}`;
+    }
+    return `Could not read public.ideas${code}. Details: ${message}`;
+}
 
 function subscribeIdeasRealtime() {
     if (!sb || !ideasAvailable || ideasChannel) return;
     ideasChannel = sb.channel('reptile-ideas');
-    ['ideas', 'idea_votes', 'idea_comments'].forEach((table) => {
+    [...new Set(['ideas', ideaVotesTable, ideaCommentsTable])].forEach((table) => {
         ideasChannel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
             clearTimeout(realtimeDebounce);
             realtimeDebounce = setTimeout(() => fetchAllData(false), 300);
@@ -829,10 +889,10 @@ async function toggleIdeaVote(ideaId) {
     if (!sb || !currentProfile) return;
     const existing = db.idea_votes.find((v) => v.idea_id === ideaId && v.user_id === currentProfile.id);
     if (existing) {
-        const { error } = await sb.from('idea_votes').delete().eq('idea_id', ideaId).eq('user_id', currentProfile.id);
+        const { error } = await sb.from(ideaVotesTable).delete().eq('idea_id', ideaId).eq('user_id', currentProfile.id);
         if (error) return showToast(`Vote not removed: ${error.message}`, 'error');
     } else {
-        const { error } = await sb.from('idea_votes').insert({ idea_id: ideaId, user_id: currentProfile.id });
+        const { error } = await sb.from(ideaVotesTable).insert({ idea_id: ideaId, user_id: currentProfile.id });
         if (error) return showToast(`Vote not saved: ${error.message}`, 'error');
     }
     await fetchAllData();
@@ -842,14 +902,14 @@ async function addIdeaComment(ideaId, body) {
     if (!sb || !currentProfile) return;
     const text = (body || '').trim();
     if (!text) return;
-    const { error } = await sb.from('idea_comments').insert({ idea_id: ideaId, author_id: currentProfile.id, body: text });
+    const { error } = await sb.from(ideaCommentsTable).insert({ idea_id: ideaId, author_id: currentProfile.id, body: text });
     if (error) return showToast(`Comment not saved: ${error.message}`, 'error');
     await fetchAllData();
 }
 
 async function deleteIdeaComment(commentId) {
     if (!sb) return;
-    const { error } = await sb.from('idea_comments').delete().eq('id', commentId);
+    const { error } = await sb.from(ideaCommentsTable).delete().eq('id', commentId);
     if (error) return showToast(`Comment not deleted: ${error.message}`, 'error');
     await fetchAllData();
 }

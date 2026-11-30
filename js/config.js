@@ -308,8 +308,7 @@ function resizeAvatarImage(file, size = AVATAR_IMAGE_SIZE) {
 
 function avatarStyleVars(cfg) {
     const g = getAvatarGradient(cfg.gradient);
-    const photo = isAvatarImage(cfg.image) ? `--rs-av-image:url("${cfg.image}");` : '';
-    return `--rs-av-from:${g.from};--rs-av-to:${g.to};--rs-av-fg:${g.fg};${photo}`;
+    return `--rs-av-from:${g.from};--rs-av-to:${g.to};--rs-av-fg:${g.fg};`;
 }
 
 function avatarClassNames(cfg, sizeClasses) {
@@ -326,11 +325,24 @@ function avatarClassNames(cfg, sizeClasses) {
         .join(' ');
 }
 
+function avatarImageMarkup(cfg) {
+    // isAvatarImage only accepts browser-generated/base64 image data URLs.
+    // Use a real img element instead of a CSS data-URL variable for consistent
+    // rendering in roster cards, compact task rows and the top bar.
+    return isAvatarImage(cfg.image)
+        ? `<img class="rs-avatar__image" src="${cfg.image}" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async" />`
+        : '';
+}
+
 function paintAvatarEl(el, cfg, profile, sizeClasses) {
     if (!el) return;
     el.className = avatarClassNames(cfg, sizeClasses);
     el.setAttribute('style', avatarStyleVars(cfg));
-    el.textContent = cfg.image ? '' : cfg.emoji || getInitials(profile?.display_name || '');
+    if (isAvatarImage(cfg.image)) {
+        el.innerHTML = avatarImageMarkup(cfg);
+    } else {
+        el.textContent = cfg.emoji || getInitials(profile?.display_name || '');
+    }
     if (profile?.display_name) el.title = profile.display_name;
 }
 
@@ -341,7 +353,9 @@ function decorateAvatarEl(el, profile, sizeClasses) {
 function avatarHtml(profile, sizeClasses = 'w-9 h-9 text-xs', extra = '') {
     const cfg = getAvatarConfig(profile);
     const label = escapeHtml(profile?.display_name || 'Member');
-    const content = cfg.image ? '' : escapeHtml(cfg.emoji || getInitials(profile?.display_name || ''));
+    const content = isAvatarImage(cfg.image)
+        ? avatarImageMarkup(cfg)
+        : escapeHtml(cfg.emoji || getInitials(profile?.display_name || ''));
     return `<span class="${avatarClassNames(cfg, sizeClasses)} ${extra}" style="${avatarStyleVars(cfg)}" title="${label}">${content}</span>`;
 }
 

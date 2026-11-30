@@ -1318,7 +1318,7 @@ function renderIdeasView() {
 
   return `
     <div class="space-y-3 animate-in">
-      ${db.ideas.length === 0 && !ideasAvailable ? `<div class="rs-panel px-3 py-2 text-[11.5px] text-zinc-500 flex items-center gap-2">${icon('alert', 'w-4 h-4 text-[#eab308]')}Idea Vault tables are not in Supabase yet — run <code class="font-mono text-zinc-300">supabase/ideas.sql</code> once. Nothing else is affected.</div>` : ''}
+      ${!ideasAvailable && ideasLoadError ? `<div class="rs-panel px-3 py-3 text-[11.5px] text-zinc-400 flex items-start gap-2">${icon('alert', 'w-4 h-4 text-[#eab308] shrink-0 mt-0.5')}<div><div class="font-semibold text-zinc-200">Idea Vault could not read public.ideas</div><div class="mt-1 leading-relaxed">${escapeHtml(describeIdeaVaultError(ideasLoadError))}</div><div class="mt-1 text-zinc-500">The rest of the portal remains available.</div></div></div>` : ''}
 
       <div class="flex flex-wrap items-center gap-1">
         ${quickTabs.map((t) => `<button type="button" data-idea-tab="${t.key}" class="rs-btn rs-btn-sm ${t.active ? 'bg-[#252830] border-[#3a3e48]' : 'border-transparent bg-transparent text-zinc-400'}">${t.label}</button>`).join('')}
