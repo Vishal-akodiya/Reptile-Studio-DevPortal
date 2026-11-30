@@ -151,6 +151,10 @@ async function handleSessionChange(session) {
                 sb.removeChannel(realtimeChannel);
                 realtimeChannel = null;
             }
+            if (typeof ideasChannel !== 'undefined' && ideasChannel && sb) {
+                sb.removeChannel(ideasChannel);
+                ideasChannel = null;
+            }
             showScreen('login-view');
             updateLoginConfigUI();
             return;

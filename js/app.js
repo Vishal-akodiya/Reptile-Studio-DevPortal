@@ -86,17 +86,38 @@ function bindStaticUIEvents() {
     });
 
     document.addEventListener('keydown', (e) => {
+        const paletteOpen = !document.getElementById('cmd-root')?.classList.contains('hidden');
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && currentSession && currentProfile) {
             e.preventDefault();
             openCommandPalette();
         } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j' && currentSession && currentProfile) {
             e.preventDefault();
             toggleAIAgentDrawer();
+        } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b' && currentSession && currentProfile) {
+            e.preventDefault();
+            toggleSidebarCollapse();
+        } else if (paletteOpen && e.key === 'ArrowDown') {
+            e.preventDefault();
+            moveCommandSelection(1);
+        } else if (paletteOpen && e.key === 'ArrowUp') {
+            e.preventDefault();
+            moveCommandSelection(-1);
+        } else if (paletteOpen && e.key === 'Enter') {
+            e.preventDefault();
+            runCommandSelection();
         } else if (e.key === 'Escape') {
-            if (!document.getElementById('cmd-root')?.classList.contains('hidden')) closeCommandPalette();
+            if (paletteOpen) closeCommandPalette();
             else if (!document.getElementById('modal-root')?.classList.contains('hidden')) closeModal();
             else if (!document.getElementById('ai-drawer-root')?.classList.contains('hidden')) closeAIAgentDrawer();
+            else if (!document.getElementById('notif-panel')?.classList.contains('hidden')) toggleNotifications(false);
+            else if (!document.getElementById('user-menu')?.classList.contains('hidden')) toggleUserMenu(false);
         }
+    });
+
+    // Close popovers when clicking elsewhere in the shell.
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('#notif-panel') && !e.target.closest('#notif-btn')) toggleNotifications(false);
+        if (!e.target.closest('#user-menu') && !e.target.closest('#user-menu-btn')) toggleUserMenu(false);
     });
     // Prevent browser from navigating away when external files are dropped outside a dropzone
     window.addEventListener('dragover', (e) => {
@@ -105,6 +126,11 @@ function bindStaticUIEvents() {
     window.addEventListener('drop', (e) => {
         if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
     });
+
+    // Theme + notification chrome (paint before any data arrives).
+    if (typeof syncThemeIcon === 'function') syncThemeIcon();
+    if (typeof updatePageAction === 'function') updatePageAction('overview');
+    if (typeof updateNotificationBadge === 'function') updateNotificationBadge();
 }
 
 // Attach listeners immediately, then boot with a safety fallback timer

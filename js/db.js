@@ -135,6 +135,26 @@ async function fetchAllData(showFeedback = false) {
         db.activity_logs = results[10].data || [];
         db.studio_ai_memories = results[11].data || [];
 
+        // Idea Vault lives in its own tables (supabase/ideas.sql). Missing tables must
+        // never break the rest of the portal, so failures are tolerated quietly.
+        const [ideasRes, votesRes, ideaCommentsRes] = await Promise.all([
+            sb.from('ideas').select('*').order('created_at', { ascending: false }),
+            sb.from('idea_votes').select('*'),
+            sb.from('idea_comments').select('*').order('created_at', { ascending: true }),
+        ]);
+        if (!ideasRes.error) {
+            db.ideas = ideasRes.data || [];
+            if (!ideasAvailable) {
+                ideasAvailable = true;
+                subscribeIdeasRealtime();
+            }
+        } else if (!ideasMigrationWarned) {
+            ideasMigrationWarned = true;
+            console.warn('[Reptile Studio] Idea Vault needs supabase/ideas.sql:', ideasRes.error.message);
+        }
+        if (!votesRes.error) db.idea_votes = votesRes.data || [];
+        if (!ideaCommentsRes.error) db.idea_comments = ideaCommentsRes.data || [];
+
         // Reset currentFolderId if the folder was deleted
         if (filters.currentFolderId && !getFolderById(filters.currentFolderId)) {
             filters.currentFolderId = null;
@@ -157,6 +177,7 @@ async function fetchAllData(showFeedback = false) {
 
         await refreshStorageUsage();
         updateNavCounts();
+        if (typeof updateNotificationBadge === 'function') updateNotificationBadge();
         renderCurrentView();
         if (showFeedback) showToast('Synced latest studio data', 'success');
     } catch (err) {
@@ -210,7 +231,25 @@ function subscribeRealtime() {
     });
 }
 
+let ideasAvailable = false;
+let ideasMigrationWarned = false;
+let ideasChannel = null;
+
+function subscribeIdeasRealtime() {
+    if (!sb || !ideasAvailable || ideasChannel) return;
+    ideasChannel = sb.channel('reptile-ideas');
+    ['ideas', 'idea_votes', 'idea_comments'].forEach((table) => {
+        ideasChannel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
+            clearTimeout(realtimeDebounce);
+            realtimeDebounce = setTimeout(() => fetchAllData(false), 300);
+        });
+    });
+    ideasChannel.subscribe();
+}
+
 function updateNavCounts() {
+    const ideaEl = document.getElementById('nav-count-ideas');
+    if (ideaEl) ideaEl.textContent = String(db.ideas.filter((i) => i.status !== 'Archived' && i.status !== 'Implemented').length);
     const pEl = document.getElementById('nav-count-projects');
     const tEl = document.getElementById('nav-count-tasks');
     const bEl = document.getElementById('nav-count-bugs');
@@ -414,8 +453,14 @@ const assetUploadState = {
     currentName: '',
 };
 
-function guessAssetType(fileName = '') {
+function guessAssetType(fileName = '', mimeType = '') {
     const ext = String(fileName).split('.').pop().toLowerCase();
+    const mime = String(mimeType || '').toLowerCase();
+    // Text documents (Markdown manuals, plain text, code) must never be classified
+    // as 3D models just because the extension is unknown.
+    if (mime.startsWith('text/') || ['application/json', 'application/xml', 'application/javascript'].includes(mime)) {
+        if (!['gltf', 'obj'].includes(ext)) return 'Script / Doc';
+    }
     if (['glb', 'gltf', 'fbx', 'obj', 'blend', 'dae', 'stl', '3ds'].includes(ext)) return '3D Model';
     if (['png', 'jpg', 'jpeg', 'webp', 'tga', 'psd', 'exr', 'hdr', 'dds', 'bmp', 'hlsl', 'shader', 'cginc', 'glsl', 'mat'].includes(ext)) return 'Texture / Shader';
     if (['wav', 'mp3', 'ogg', 'flac', 'm4a', 'aac', 'aiff'].includes(ext)) return 'Audio / SFX';
@@ -513,7 +558,7 @@ async function uploadMultipleAssets(files, targetFolderId = undefined) {
                     name: file.name,
                     project_id: projectId,
                     folder_id: folderId,
-                    asset_type: guessAssetType(file.name),
+                    asset_type: guessAssetType(file.name, file.type),
                     status: 'WIP',
                     file_path: filePath,
                     file_name: file.name,
@@ -728,4 +773,144 @@ async function deleteStudioMemory(id) {
     if (error) return showToast(`Delete failed: ${error.message}`, 'error');
     showToast('Memory removed', 'success');
     await fetchAllData(false);
+}
+// --- Idea Vault -------------------------------------------------------------
+function ideaVotesFor(ideaId) {
+    return db.idea_votes.filter((v) => v.idea_id === ideaId);
+}
+
+function hasVotedIdea(ideaId) {
+    const me = currentProfile?.id;
+    return Boolean(me) && db.idea_votes.some((v) => v.idea_id === ideaId && v.user_id === me);
+}
+
+function getIdeaById(id) {
+    return db.ideas.find((i) => i.id === id) || null;
+}
+
+async function saveIdea(payload, id = null) {
+    if (!sb) return;
+    try {
+        if (id) {
+            const { error } = await sb.from('ideas').update(Object.assign({}, payload, { updated_at: new Date().toISOString() })).eq('id', id);
+            if (error) throw error;
+            await logActivity('updated idea', payload.title || 'Idea');
+            showToast('Idea updated', 'success');
+        } else {
+            const { error } = await sb.from('ideas').insert(Object.assign({}, payload, { creator_id: currentProfile.id }));
+            if (error) throw error;
+            await logActivity('added idea', payload.title || 'Idea');
+            showToast('Idea captured', 'success');
+        }
+        await fetchAllData();
+    } catch (err) {
+        showToast(`Idea not saved: ${err.message || err}`, 'error');
+    }
+}
+
+async function updateIdeaStatus(ideaId, status) {
+    if (!sb) return;
+    const { error } = await sb.from('ideas').update({ status, updated_at: new Date().toISOString() }).eq('id', ideaId);
+    if (error) return showToast(`Status not saved: ${error.message}`, 'error');
+    await logActivity(`moved idea to ${status}`, getIdeaById(ideaId)?.title || 'Idea');
+    await fetchAllData();
+}
+
+async function deleteIdeaById(id, title) {
+    if (!sb) return;
+    const { error } = await sb.from('ideas').delete().eq('id', id);
+    if (error) return showToast(`Delete failed: ${error.message}`, 'error');
+    await logActivity('deleted idea', title || 'Idea');
+    showToast('Idea deleted', 'success');
+    await fetchAllData();
+}
+
+async function toggleIdeaVote(ideaId) {
+    if (!sb || !currentProfile) return;
+    const existing = db.idea_votes.find((v) => v.idea_id === ideaId && v.user_id === currentProfile.id);
+    if (existing) {
+        const { error } = await sb.from('idea_votes').delete().eq('idea_id', ideaId).eq('user_id', currentProfile.id);
+        if (error) return showToast(`Vote not removed: ${error.message}`, 'error');
+    } else {
+        const { error } = await sb.from('idea_votes').insert({ idea_id: ideaId, user_id: currentProfile.id });
+        if (error) return showToast(`Vote not saved: ${error.message}`, 'error');
+    }
+    await fetchAllData();
+}
+
+async function addIdeaComment(ideaId, body) {
+    if (!sb || !currentProfile) return;
+    const text = (body || '').trim();
+    if (!text) return;
+    const { error } = await sb.from('idea_comments').insert({ idea_id: ideaId, author_id: currentProfile.id, body: text });
+    if (error) return showToast(`Comment not saved: ${error.message}`, 'error');
+    await fetchAllData();
+}
+
+async function deleteIdeaComment(commentId) {
+    if (!sb) return;
+    const { error } = await sb.from('idea_comments').delete().eq('id', commentId);
+    if (error) return showToast(`Comment not deleted: ${error.message}`, 'error');
+    await fetchAllData();
+}
+
+async function convertIdeaToTask(idea, opts = {}) {
+    if (!sb || !idea) return;
+    if (idea.linked_task_id) {
+        showToast('This idea is already linked to a task.', 'info');
+        return;
+    }
+    try {
+        const payload = {
+            title: (opts.title || idea.title || 'Untitled task').trim(),
+            description: [idea.summary, idea.description].filter(Boolean).join('\n\n').slice(0, 4000),
+            project_id: toNullableUuid(opts.project_id),
+            assignee_id: toNullableUuid(opts.assignee_id),
+            status: opts.status || 'Backlog',
+            priority: opts.priority || idea.priority || 'Medium',
+            discipline: opts.discipline || 'Code',
+            due_date: toNullableDate(opts.due_date),
+        };
+        const { data, error } = await sb.from('tasks').insert(payload).select().single();
+        if (error) throw error;
+        await sb.from('ideas').update({
+            linked_task_id: data.id,
+            status: IDEA_APPROVED_STATUSES.includes(idea.status) ? 'Planned' : 'Approved',
+            updated_at: new Date().toISOString(),
+        }).eq('id', idea.id);
+        await logActivity('converted idea to task', idea.title);
+        showToast('Task created from idea', 'success');
+        await fetchAllData();
+    } catch (err) {
+        showToast(`Conversion failed: ${err.message || err}`, 'error');
+    }
+}
+
+async function convertIdeaToProject(idea, opts = {}) {
+    if (!sb || !idea) return;
+    if (idea.linked_project_id) {
+        showToast('This idea is already linked to a project.', 'info');
+        return;
+    }
+    try {
+        const { data, error } = await sb.from('projects').insert({
+            name: (opts.name || idea.title || 'New project').trim(),
+            engine: opts.engine || 'Unity',
+            status: 'Pre-Production',
+            gdd_summary: [idea.summary, idea.description].filter(Boolean).join('\n\n').slice(0, 4000),
+            repo_url: (idea.reference_links || [])[0] || null,
+            milestones: [],
+        }).select().single();
+        if (error) throw error;
+        await sb.from('ideas').update({
+            linked_project_id: data.id,
+            status: 'Planned',
+            updated_at: new Date().toISOString(),
+        }).eq('id', idea.id);
+        await logActivity('converted idea to project', idea.title);
+        showToast('Project created from idea', 'success');
+        await fetchAllData();
+    } catch (err) {
+        showToast(`Conversion failed: ${err.message || err}`, 'error');
+    }
 }

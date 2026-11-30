@@ -4,14 +4,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#05070a" />
-  <title>Reptile Studio — Live Studio Portal</title>
+  <meta name="theme-color" content="#101114" />
+  <title>Reptile Studio Dev Portal</title>
   <link rel="icon" type="image/svg+xml" href="assets/brand/square-logo.svg" />
+
+  <!-- Theme is applied before first paint to avoid a flash. -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('rs_theme');
+        var theme = saved === 'light' ? 'light' : 'dark';
+        var root = document.documentElement;
+        root.classList.toggle('light', theme === 'light');
+        root.classList.toggle('dark', theme === 'dark');
+        root.dataset.theme = theme;
+        if (localStorage.getItem('rs_sidebar_collapsed') === '1') root.classList.add('rs-sidebar-collapsed');
+      } catch (e) { /* private mode */ }
+    })();
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
 
   <script src="https://cdn.tailwindcss.com"></script>
@@ -23,19 +38,19 @@
           fontFamily: {
             sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
             mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
-            display: ['Space Grotesk', 'Inter', 'sans-serif'],
+            display: ['Inter', 'system-ui', 'sans-serif'],
           },
           colors: {
             emerald: {
-              300: '#ffaa66',
-              400: '#ff832b',
-              500: '#f26a09',
-              600: '#c85104',
+              300: '#fdba74',
+              400: '#fb923c',
+              500: '#f97316',
+              600: '#ea580c',
             },
             amber: {
-              300: '#f7d98a',
-              400: '#eab341',
-              500: '#c48f1c',
+              300: '#fcd34d',
+              400: '#f59e0b',
+              500: '#b45309',
             },
           },
         },
@@ -54,325 +69,330 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="css/portal.css?v=15" />
+  <link rel="stylesheet" href="css/portal.css?v=24" />
 </head>
 
-<body class="bg-[#05070a] text-zinc-100 font-sans antialiased overflow-x-hidden selection:text-emerald-100">
+<body class="font-sans antialiased overflow-x-hidden">
 
-  <!-- INTRO SPLASH OVERLAY -->
-  <div id="rs-splash-overlay" class="fixed inset-0 z-[100] hidden items-center justify-center bg-[#05070a] overflow-hidden">
+  <!-- INTRO SPLASH -->
+  <div id="rs-splash-overlay" class="fixed inset-0 z-[100] hidden items-center justify-center overflow-hidden">
     <video id="rs-splash-video" src="assets/brand/splash.mp4" muted playsinline preload="auto"
-      class="absolute inset-0 w-full h-full object-cover opacity-45"></video>
-    <div class="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(242,106,9,0.22),transparent_55%)]"></div>
-    <div class="absolute inset-0 bg-gradient-to-t from-[#05070a] via-[#05070a]/70 to-[#05070a]/90"></div>
+      class="absolute inset-0 w-full h-full object-cover opacity-35"></video>
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(249,115,22,0.16),transparent_58%)]"></div>
+    <div class="absolute inset-0 bg-gradient-to-t from-[#0b0c0e] via-[#0b0c0e]/80 to-[#0b0c0e]/95"></div>
 
     <div class="relative z-10 flex flex-col items-center text-center px-6">
-      <div class="rs-brand-tile w-16 h-16 mb-5">
+      <div class="rs-brand-tile w-14 h-14 mb-4">
         <img src="assets/brand/logo.svg" alt="Reptile Studio" class="w-full h-full object-contain" />
       </div>
-      <h1 class="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-white">Reptile Studio</h1>
-      <p class="mt-2 text-[10px] font-mono uppercase tracking-[0.34em] text-emerald-400/80">Live Studio Portal</p>
+      <h1 class="text-xl font-semibold tracking-tight text-white">Reptile Studio</h1>
+      <p class="mt-1.5 text-[10px] font-mono uppercase tracking-[0.3em] text-zinc-400">Dev Portal · v2.0</p>
     </div>
 
-    <div class="absolute bottom-6 right-6 flex items-center gap-2">
+    <div class="absolute bottom-5 right-5 flex items-center gap-2">
       <button type="button" id="rs-splash-sound" onclick="toggleIntroSound()"
-        class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-zinc-300 backdrop-blur-sm transition"
+        class="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-zinc-300 transition"
         title="Toggle intro sound">
         <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
         <span id="rs-splash-sound-label">Sound on</span>
       </button>
       <button type="button" onclick="dismissSplash()"
-        class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono text-zinc-300 backdrop-blur-sm transition">
+        class="px-2.5 py-1.5 rounded-md bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono text-zinc-300 transition">
         Skip
       </button>
     </div>
   </div>
 
-  <!-- 0. BOOT VIEW -->
-  <div id="boot-view" class="min-h-screen w-full flex flex-col items-center justify-center bg-[#05070a] p-6 relative">
-    <div class="absolute inset-0 rs-aurora pointer-events-none opacity-70"></div>
-    <div class="relative flex flex-col items-center">
-      <div class="rs-brand-tile w-12 h-12 mb-5">
-        <img src="assets/brand/logo.svg" alt="Reptile Studio" class="w-full h-full object-contain" />
-      </div>
-      <div class="w-8 h-8 rounded-full border-2 border-emerald-500/25 border-t-emerald-400 animate-spin"></div>
-      <p id="boot-status" class="mt-4 text-[11px] font-mono text-zinc-500 tracking-[0.18em] uppercase text-center">
-        Initializing Reptile Studio Portal...
-      </p>
+  <!-- BOOT -->
+  <div id="boot-view" class="min-h-screen w-full flex flex-col items-center justify-center p-6">
+    <div class="rs-brand-tile w-11 h-11 mb-4">
+      <img src="assets/brand/logo.svg" alt="Reptile Studio" class="w-full h-full object-contain" />
     </div>
+    <div class="w-6 h-6 rounded-full border-2 border-[#2b2e36] border-t-[#f97316] animate-spin"></div>
+    <p id="boot-status" class="mt-3 text-[10px] font-mono text-zinc-500 tracking-[0.16em] uppercase text-center">
+      Connecting to studio database…
+    </p>
   </div>
 
-  <!-- 1. LOGIN VIEW -->
-  <div id="login-view" class="hidden min-h-screen w-full relative flex items-center justify-center p-4 sm:p-8 bg-[#05070a]">
-    <div class="absolute inset-0 rs-aurora pointer-events-none"></div>
-    <div class="absolute inset-0 portal-grid pointer-events-none opacity-40"></div>
+  <!-- LOGIN -->
+  <div id="login-view" class="hidden min-h-screen w-full relative flex items-center justify-center p-4 sm:p-8">
+    <div class="relative z-10 w-full max-w-4xl grid lg:grid-cols-[0.9fr_1fr] rounded-xl overflow-hidden border border-[#2b2e36] shadow-2xl">
 
-    <div class="relative z-10 w-full max-w-5xl grid lg:grid-cols-[1.02fr_1fr] rounded-2xl overflow-hidden border border-white/[0.07] bg-[#070b0e]/85 backdrop-blur-2xl shadow-[0_40px_120px_-45px_rgba(0,0,0,0.95)] animate-in">
-
-      <!-- Brand panel -->
-      <div class="hidden lg:flex flex-col justify-between p-8 relative overflow-hidden bg-gradient-to-br from-[#170f09] via-[#0b0907] to-[#05070a]">
-        <div class="absolute -top-24 -left-16 w-72 h-72 rounded-full bg-[#f26a09]/20 blur-3xl"></div>
-        <div class="absolute bottom-0 right-0 w-64 h-64 rounded-full bg-[#dda01e]/10 blur-3xl"></div>
-
-        <div class="relative">
-          <div class="flex items-center gap-3">
-            <div class="rs-brand-tile w-9 h-9">
+      <div class="hidden lg:flex flex-col justify-between p-7 bg-[#141519] border-r border-[#2b2e36]">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <div class="rs-brand-tile w-8 h-8">
               <img src="assets/brand/logo.svg" alt="Reptile Studio" class="w-full h-full object-contain" />
             </div>
             <div class="leading-tight">
-              <div class="font-display text-sm font-semibold text-white">Reptile Studio</div>
-              <div class="text-[10px] font-mono uppercase tracking-[0.22em] text-emerald-400/70">Live Portal</div>
+              <div class="text-[13px] font-semibold text-white">Reptile Studio</div>
+              <div class="text-[9px] font-mono uppercase tracking-[0.2em] text-zinc-500">Dev Portal</div>
             </div>
           </div>
 
-          <h2 class="mt-12 font-display text-3xl font-semibold leading-tight text-white">
-            Build worlds.<br />Ship them together.
+          <h2 class="mt-10 text-[22px] font-semibold leading-snug text-white">
+            Production workspace<br />for the whole crew.
           </h2>
-          <p class="mt-3 text-sm text-zinc-400 leading-relaxed max-w-[34ch]">
-            Tasks, bugs, builds, assets and AI — one command deck for the whole crew.
+          <p class="mt-2.5 text-xs text-zinc-400 leading-relaxed max-w-[32ch]">
+            Tasks, bugs, builds, ideas and assets — one internal tool, no tab juggling.
           </p>
 
-          <ul class="mt-8 space-y-3 text-xs text-zinc-400">
-            <li class="flex items-center gap-2.5"><span class="rs-dot"></span> Kanban sprint board &amp; bug triage</li>
-            <li class="flex items-center gap-2.5"><span class="rs-dot"></span> 3D / media asset previews</li>
-            <li class="flex items-center gap-2.5"><span class="rs-dot"></span> Studio AI agent with confirm-first actions</li>
+          <ul class="mt-7 space-y-2.5 text-[11.5px] text-zinc-400">
+            <li class="flex items-center gap-2"><span class="rs-dot"></span> Kanban board &amp; bug triage</li>
+            <li class="flex items-center gap-2"><span class="rs-dot"></span> Idea vault → approved tasks</li>
+            <li class="flex items-center gap-2"><span class="rs-dot"></span> 3D, audio &amp; script previews</li>
+            <li class="flex items-center gap-2"><span class="rs-dot"></span> Studio AI with confirm-first actions</li>
           </ul>
         </div>
 
-        <div class="relative mt-10 flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.18em] text-zinc-600">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Internal build · v10
+        <div class="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-600">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span> Internal build · v2.0
         </div>
       </div>
 
-      <!-- Form panel -->
-      <div class="p-6 sm:p-8">
-        <div class="lg:hidden flex items-center gap-2.5 mb-6">
+      <div class="p-6 sm:p-7 bg-[#101114]">
+        <div class="lg:hidden flex items-center gap-2.5 mb-5">
           <div class="rs-brand-tile w-8 h-8">
             <img src="assets/brand/logo.svg" alt="Reptile Studio" class="w-full h-full object-contain" />
           </div>
           <div class="leading-tight">
-            <div class="font-display text-sm font-semibold text-white">Reptile Studio</div>
-            <div class="text-[9px] font-mono uppercase tracking-[0.2em] text-emerald-400/70">Live Studio Portal</div>
+            <div class="text-[13px] font-semibold text-white">Reptile Studio</div>
+            <div class="text-[9px] font-mono uppercase tracking-[0.2em] text-zinc-500">Dev Portal</div>
           </div>
         </div>
 
-        <h3 class="font-display text-lg font-semibold text-white">Welcome back</h3>
-        <p class="text-xs text-zinc-500 mt-1 mb-5">Sign in with your studio credentials.</p>
+        <h3 class="text-base font-semibold text-white">Sign in</h3>
+        <p class="text-[11.5px] text-zinc-500 mt-0.5 mb-4">Use your Reptile Studio account.</p>
 
-        <!-- Supabase Connection Box -->
-        <div id="supabase-config-card" class="hidden mb-4 bg-[#0a1013] border border-emerald-500/25 rounded-xl p-4">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-semibold text-zinc-100">Connect Supabase Project</span>
+        <div id="supabase-config-card" class="hidden mb-3 bg-[#181a1f] border border-[#2b2e36] rounded-lg p-3.5">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-[11.5px] font-semibold text-zinc-100">Supabase connection</span>
             <button type="button" id="close-config-btn" onclick="toggleConfigPanel(false)" class="hidden text-zinc-500 hover:text-zinc-300">
               <i data-lucide="x" class="w-4 h-4"></i>
             </button>
           </div>
-          <form id="supabase-config-form" class="space-y-3">
+          <form id="supabase-config-form" class="space-y-2.5">
             <div>
-              <label class="block text-[11px] text-zinc-400 mb-1">Project URL</label>
-              <input id="cfg-sb-url" type="url" required placeholder="https://xxxx.supabase.co" class="rs-input w-full font-mono text-xs" />
+              <label class="block text-[10.5px] text-zinc-400 mb-1">Project URL</label>
+              <input id="cfg-sb-url" type="url" required placeholder="https://xxxx.supabase.co" class="rs-input font-mono text-xs" />
             </div>
             <div>
-              <label class="block text-[11px] text-zinc-400 mb-1">Publishable / Anon Key</label>
-              <input id="cfg-sb-key" type="text" required placeholder="sb_publishable_... or eyJ..." class="rs-input w-full font-mono text-xs" />
+              <label class="block text-[10.5px] text-zinc-400 mb-1">Publishable / anon key</label>
+              <input id="cfg-sb-key" type="text" required placeholder="sb_publishable_…" class="rs-input font-mono text-xs" />
             </div>
             <div class="flex items-center justify-between pt-1">
-              <button type="button" id="clear-config-btn" onclick="clearLocalSupabaseConfig()" class="hidden text-[11px] text-zinc-500 hover:text-red-400">
+              <button type="button" id="clear-config-btn" onclick="clearLocalSupabaseConfig()" class="hidden text-[10.5px] text-zinc-500 hover:text-red-400">
                 Reset saved keys
               </button>
-              <button type="submit" class="rs-btn-primary ml-auto text-xs">Save &amp; Connect</button>
+              <button type="submit" class="rs-btn-primary ml-auto">Save &amp; connect</button>
             </div>
           </form>
         </div>
 
-        <div class="mb-4 px-3 py-2 rounded-lg bg-white/[0.03] border border-white/[0.06] flex items-center justify-between gap-2">
+        <div class="mb-3 px-2.5 py-1.5 rounded-md bg-[#181a1f] border border-[#2b2e36] flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span id="login-conn-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
-            <span id="login-conn-text" class="text-[11px] font-mono text-zinc-400 truncate">Checking connection...</span>
+            <span id="login-conn-dot" class="w-1.5 h-1.5 rounded-full bg-[#eab308] shrink-0"></span>
+            <span id="login-conn-text" class="text-[10.5px] font-mono text-zinc-400 truncate">Checking connection…</span>
           </div>
           <span class="text-[9px] font-mono uppercase tracking-widest text-zinc-600">auth</span>
         </div>
 
-        <div id="login-alert" class="hidden mb-4 px-3.5 py-2.5 rounded-lg text-xs"></div>
+        <div id="login-alert" class="hidden mb-3 px-3 py-2 rounded-md text-[11.5px]"></div>
 
-        <div id="oauth-section" class="space-y-2.5 mb-4">
+        <div id="oauth-section" class="space-y-2 mb-3">
           <button id="oauth-google-btn" type="button" onclick="signInWithOAuthProvider('google')"
-            class="w-full bg-white text-zinc-900 hover:bg-zinc-200 font-medium text-xs sm:text-sm py-2.5 px-4 rounded-lg transition flex items-center justify-center gap-2.5 disabled:opacity-50">
+            class="w-full bg-white text-zinc-900 hover:bg-zinc-100 font-medium text-xs py-2 px-4 rounded-md transition flex items-center justify-center gap-2 disabled:opacity-50">
             <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.08-1.92 3.27-4.74 3.27-8.09Z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9l3.66-2.84Z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.05l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38Z"/></svg>
             <span>Continue with Google</span>
           </button>
 
           <button id="oauth-discord-btn" type="button" onclick="signInWithOAuthProvider('discord')"
-            class="w-full bg-[#5865F2] hover:bg-[#4752C4] text-white font-medium text-xs sm:text-sm py-2.5 px-4 rounded-lg transition flex items-center justify-center gap-2.5 disabled:opacity-50">
+            class="w-full bg-[#5865F2] hover:bg-[#4752C4] text-white font-medium text-xs py-2 px-4 rounded-md transition flex items-center justify-center gap-2 disabled:opacity-50">
             <i data-lucide="message-circle" class="w-4 h-4"></i>
             <span>Continue with Discord</span>
           </button>
 
-          <div class="relative py-1.5 flex items-center">
-            <div class="flex-grow border-t border-white/[0.07]"></div>
-            <span class="shrink mx-3 text-[10px] font-mono uppercase tracking-wider text-zinc-600">or email</span>
-            <div class="flex-grow border-t border-white/[0.07]"></div>
+          <div class="relative py-1 flex items-center">
+            <div class="flex-grow border-t border-[#2b2e36]"></div>
+            <span class="shrink mx-2.5 text-[9.5px] font-mono uppercase tracking-wider text-zinc-600">or email</span>
+            <div class="flex-grow border-t border-[#2b2e36]"></div>
           </div>
         </div>
 
-        <form id="login-form" class="space-y-4">
+        <form id="login-form" class="space-y-3">
           <div>
-            <label for="login-email" class="block text-[11px] font-medium text-zinc-400 mb-1.5">Email</label>
-            <input id="login-email" type="email" required autocomplete="email" placeholder="name@gmail.com" class="rs-input w-full text-sm" />
+            <label for="login-email" class="block text-[10.5px] font-medium text-zinc-400 mb-1">Email</label>
+            <input id="login-email" type="email" required autocomplete="email" placeholder="name@gmail.com" class="rs-input" />
           </div>
           <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <label for="login-password" class="block text-[11px] font-medium text-zinc-400">Password</label>
-              <button type="button" onclick="toggleForgotMode(true)" class="text-[11px] text-emerald-400 hover:text-emerald-300">
+            <div class="flex items-center justify-between mb-1">
+              <label for="login-password" class="block text-[10.5px] font-medium text-zinc-400">Password</label>
+              <button type="button" onclick="toggleForgotMode(true)" class="text-[10.5px] text-[#fb923c] hover:text-[#fdba74]">
                 Forgot password?
               </button>
             </div>
-            <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" class="rs-input w-full text-sm" />
+            <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" class="rs-input" />
           </div>
-          <button id="login-submit-btn" type="submit" class="rs-btn-primary w-full text-sm">
-            Sign In to Portal
+          <button id="login-submit-btn" type="submit" class="rs-btn-primary w-full">
+            Sign in
           </button>
         </form>
 
-        <form id="forgot-form" class="hidden space-y-4">
-          <p class="text-xs text-zinc-400">Enter your studio email to receive a password reset link.</p>
-          <input id="forgot-email" type="email" required placeholder="name@gmail.com" class="rs-input w-full text-sm" />
+        <form id="forgot-form" class="hidden space-y-3">
+          <p class="text-[11.5px] text-zinc-400">Enter your studio email to receive a password reset link.</p>
+          <input id="forgot-email" type="email" required placeholder="name@gmail.com" class="rs-input" />
           <div class="flex gap-2">
-            <button type="button" onclick="toggleForgotMode(false)" class="rs-btn-ghost px-3.5 py-2 text-xs">Back</button>
-            <button id="forgot-submit-btn" type="submit" class="rs-btn-primary flex-1 text-xs py-2">Send Recovery Email</button>
+            <button type="button" onclick="toggleForgotMode(false)" class="rs-btn px-3 py-2">Back</button>
+            <button id="forgot-submit-btn" type="submit" class="rs-btn-primary flex-1">Send recovery email</button>
           </div>
         </form>
 
-        <div id="change-conn-footer" class="hidden mt-5 pt-4 border-t border-white/[0.06] text-center">
-          <button type="button" onclick="toggleConfigPanel(true)" class="text-[11px] font-mono text-zinc-500 hover:text-emerald-400">
-            Change Supabase Connection
+        <div id="change-conn-footer" class="hidden mt-4 pt-3 border-t border-[#2b2e36] text-center">
+          <button type="button" onclick="toggleConfigPanel(true)" class="text-[10.5px] font-mono text-zinc-500 hover:text-[#fb923c]">
+            Change Supabase connection
           </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 2. PROFILE SETUP VIEW -->
-  <div id="profile-setup-view" class="hidden min-h-screen w-full flex items-center justify-center p-4 bg-[#05070a] relative">
-    <div class="absolute inset-0 rs-aurora pointer-events-none opacity-80"></div>
-    <div class="relative z-10 w-full max-w-md bg-[#070b0e]/90 backdrop-blur-xl border border-white/[0.07] rounded-2xl p-6 animate-in">
-      <div class="flex items-center gap-3 mb-5">
-        <span id="setup-avatar-preview" class="rs-avatar w-11 h-11 rounded-xl flex items-center justify-center text-sm font-mono font-semibold">RS</span>
+  <!-- PROFILE SETUP -->
+  <div id="profile-setup-view" class="hidden min-h-screen w-full flex items-center justify-center p-4">
+    <div class="relative z-10 w-full max-w-md bg-[#181a1f] border border-[#2b2e36] rounded-xl p-5 animate-in">
+      <div class="flex items-center gap-2.5 mb-4">
+        <span id="setup-avatar-preview" class="rs-avatar w-10 h-10 rounded-lg flex items-center justify-center text-xs font-semibold">RS</span>
         <div>
-          <h2 class="font-display text-base font-semibold text-white">Complete Studio Profile</h2>
-          <p class="text-[11px] text-zinc-500">Create your <code class="font-mono text-emerald-400">public.profiles</code> entry.</p>
+          <h2 class="text-[14px] font-semibold text-white">Complete your studio profile</h2>
+          <p class="text-[11px] text-zinc-500">Creates your <code class="font-mono text-[#fb923c]">public.profiles</code> record.</p>
         </div>
       </div>
-      <div class="mb-4 p-3 rounded-lg bg-black/30 border border-white/[0.06] text-[11px] font-mono">
+      <div class="mb-3 p-2.5 rounded-md bg-[#141519] border border-[#2b2e36] text-[10.5px] font-mono">
         <div id="setup-user-uid" class="text-zinc-400 break-all"></div>
-        <div id="setup-user-email" class="text-zinc-600 mt-1"></div>
+        <div id="setup-user-email" class="text-zinc-600 mt-0.5"></div>
       </div>
-      <form id="profile-setup-form" class="space-y-3">
-        <input name="display_name" required placeholder="Display Name (e.g., Vishal)" class="rs-input w-full text-sm" />
-        <input name="username" required placeholder="Handle (e.g., vishal)" class="rs-input w-full text-sm font-mono" />
-        <input name="studio_title" required placeholder="Role / Discipline (e.g., Lead Dev)" class="rs-input w-full text-sm" />
-        <div class="flex gap-2 pt-2">
-          <button type="button" onclick="handleSignOut()" class="rs-btn-ghost px-3.5 py-2 text-xs">Sign Out</button>
-          <button id="setup-profile-btn" type="submit" class="rs-btn-primary flex-1 text-xs py-2">Create My Profile Now</button>
+      <form id="profile-setup-form" class="space-y-2.5">
+        <input name="display_name" required placeholder="Display name (e.g. Vishal)" class="rs-input" />
+        <input name="username" required placeholder="Handle (e.g. vishal)" class="rs-input font-mono" />
+        <input name="studio_title" required placeholder="Discipline (e.g. Lead Developer)" class="rs-input" />
+        <div class="flex gap-2 pt-1.5">
+          <button type="button" onclick="handleSignOut()" class="rs-btn px-3">Sign out</button>
+          <button id="setup-profile-btn" type="submit" class="rs-btn-primary flex-1">Create profile</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 3. MAIN DASHBOARD SHELL -->
-  <div id="app-shell" class="hidden min-h-screen w-full flex bg-[#05070a]">
-    <div id="sidebar-backdrop" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-30 hidden lg:hidden" onclick="toggleMobileSidebar(false)"></div>
+  <!-- APP SHELL -->
+  <div id="app-shell" class="hidden min-h-screen w-full flex rs-shell">
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden" onclick="toggleMobileSidebar(false)"></div>
 
-    <aside id="sidebar"
-      class="fixed lg:sticky top-0 left-0 z-40 h-screen w-[248px] shrink-0 bg-[#080c0f]/95 backdrop-blur-xl border-r border-white/[0.06] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-300">
+    <aside id="sidebar" class="rs-sidebar fixed lg:sticky top-0 left-0 z-40 h-screen shrink-0 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
 
-      <div class="h-16 px-4 flex items-center justify-between border-b border-white/[0.06]">
-        <button type="button" onclick="navigateTo('overview')" class="flex items-center gap-2.5 text-left">
-          <div class="rs-brand-tile w-8 h-8">
+      <div class="rs-sidebar-head px-3 flex items-center justify-between">
+        <button type="button" onclick="navigateTo('overview')" class="flex items-center gap-2.5 text-left min-w-0">
+          <div class="rs-brand-tile w-7 h-7 shrink-0">
             <img src="assets/brand/logo.svg" alt="Reptile Studio" class="w-full h-full object-contain" />
           </div>
-          <span class="leading-tight">
-            <span class="block font-display text-[13px] font-semibold tracking-tight text-white">Reptile Studio</span>
-            <span class="block text-[9px] font-mono uppercase tracking-[0.18em] text-emerald-400/60">Dev Portal</span>
+          <span class="rs-brand-copy leading-tight min-w-0">
+            <span class="block text-[12.5px] font-semibold tracking-tight text-white truncate">Reptile Studio</span>
+            <span class="block text-[9px] font-mono uppercase tracking-[0.16em] text-zinc-500">Dev Portal</span>
           </span>
         </button>
-        <button type="button" onclick="toggleMobileSidebar(false)" class="lg:hidden p-1 text-zinc-400">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
+        <div class="flex items-center gap-0.5">
+          <button type="button" id="sidebar-collapse-btn" onclick="toggleSidebarCollapse()" class="rs-icon-btn hidden lg:inline-flex" title="Collapse sidebar (Ctrl+B)" aria-label="Collapse sidebar">
+            <i data-lucide="panel-left" class="w-3.5 h-3.5"></i>
+          </button>
+          <button type="button" onclick="toggleMobileSidebar(false)" class="rs-icon-btn lg:hidden" aria-label="Close navigation">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
       </div>
 
-      <nav class="flex-1 px-3 py-4 overflow-y-auto">
-        <p class="rs-nav-label">Studio</p>
-        <div class="space-y-1 mb-4">
-          <button data-nav="overview" onclick="navigateTo('overview')" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium">
-            <span class="flex items-center gap-2.5"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Overview</span>
+      <nav class="flex-1 px-2 py-2 overflow-y-auto" aria-label="Primary">
+        <p class="rs-nav-group-label">Studio</p>
+        <div class="space-y-0.5">
+          <button data-nav="overview" data-tooltip="Overview" onclick="navigateTo('overview')" class="nav-item rs-nav-item is-active" aria-current="page">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 rs-nav-icon"></i><span class="rs-nav-text">Overview</span>
           </button>
-          <button data-nav="announcements" onclick="navigateTo('announcements')" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium">
-            <span class="flex items-center gap-2.5"><i data-lucide="megaphone" class="w-4 h-4"></i> Announcements</span>
+          <button data-nav="announcements" data-tooltip="Announcements" onclick="navigateTo('announcements')" class="nav-item rs-nav-item">
+            <i data-lucide="megaphone" class="w-4 h-4 rs-nav-icon"></i><span class="rs-nav-text">Announcements</span>
             <span id="nav-count-announcements" class="rs-nav-count">0</span>
           </button>
-          <button data-nav="projects" onclick="navigateTo('projects')" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium">
-            <span class="flex items-center gap-2.5"><i data-lucide="folder-kanban" class="w-4 h-4"></i> Projects</span>
+          <button data-nav="projects" data-tooltip="Projects" onclick="navigateTo('projects')" class="nav-item rs-nav-item">
+            <i data-lucide="gamepad-2" class="w-4 h-4 rs-nav-icon"></i><span class="rs-nav-text">Projects</span>
             <span id="nav-count-projects" class="rs-nav-count">0</span>
           </button>
+          <button data-nav="ideas" data-tooltip="Idea Vault" onclick="navigateTo('ideas')" class="nav-item rs-nav-item">
+            <i data-lucide="lightbulb" class="w-4 h-4 rs-nav-icon"></i><span class="rs-nav-text">Ideas</span>
+            <span id="nav-count-ideas" class="rs-nav-count">0</span>
+          </button>
         </div>
 
-        <p class="rs-nav-label">Production</p>
-        <div class="space-y-1 mb-4">
-          <button data-nav="board" onclick="navigateTo('board')" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium">
-            <span class="flex items-center gap-2.5"><i data-lucide="columns-3" class="w-4 h-4"></i> Task Board</span>
+        <p class="rs-nav-group-label">Production</p>
+        <div class="space-y-0.5">
+          <button data-nav="board" data-tooltip="Task Board" onclick="navigateTo('board')" class="nav-item rs-nav-item">
+            <i data-lucide="columns-3" class="w-4 h-4 rs-nav-icon"></i><span class="rs-nav-text">Task Board</span>
             <span id="nav-count-tasks" class="rs-nav-count">0</span>
           </button>
-          <button data-nav="bugs" onclick="navigateTo('bugs')" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium">
-            <span class="flex items-center gap-2.5"><i data-lucide="bug" class="w-4 h-4"></i> Bug Tracker</span>
+          <button data-nav="bugs" data-tooltip="Bug Tracker" onclick="navigateTo('bugs')" class="nav-item rs-nav-item">
+            <i data-lucide="bug" class="w-4 h-4 rs-nav-icon"></i><span class="rs-nav-text">Bug Tracker</span>
             <span id="nav-count-bugs" class="rs-nav-count">0</span>
           </button>
-          <button data-nav="builds" onclick="navigateTo('builds')" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium">
-            <span class="flex items-center gap-2.5"><i data-lucide="package" class="w-4 h-4"></i> Builds &amp; Docs</span>
+          <button data-nav="builds" data-tooltip="Builds & Docs" onclick="navigateTo('builds')" class="nav-item rs-nav-item">
+            <i data-lucide="package" class="w-4 h-4 rs-nav-icon"></i><span class="rs-nav-text">Builds &amp; Docs</span>
           </button>
         </div>
 
-        <p class="rs-nav-label">Library</p>
-        <div class="space-y-1">
-          <button data-nav="assets" onclick="navigateTo('assets')" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium">
-            <span class="flex items-center gap-2.5"><i data-lucide="boxes" class="w-4 h-4"></i> Assets</span>
+        <p class="rs-nav-group-label">Library</p>
+        <div class="space-y-0.5">
+          <button data-nav="assets" data-tooltip="Assets" onclick="navigateTo('assets')" class="nav-item rs-nav-item">
+            <i data-lucide="library" class="w-4 h-4 rs-nav-icon"></i><span class="rs-nav-text">Assets</span>
             <span id="nav-count-assets" class="rs-nav-count">0</span>
           </button>
-          <button data-nav="team" onclick="navigateTo('team')" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-sm font-medium">
-            <span class="flex items-center gap-2.5"><i data-lucide="users" class="w-4 h-4"></i> Team &amp; Access</span>
+          <button data-nav="team" data-tooltip="Team & Access" onclick="navigateTo('team')" class="nav-item rs-nav-item">
+            <i data-lucide="users" class="w-4 h-4 rs-nav-icon"></i><span class="rs-nav-text">Team &amp; Access</span>
+          </button>
+        </div>
+
+        <p class="rs-nav-group-label">Settings</p>
+        <div class="space-y-0.5">
+          <button data-nav="settings" data-tooltip="Studio Settings" onclick="openStudioSettingsModal()" class="nav-item rs-nav-item">
+            <i data-lucide="settings" class="w-4 h-4 rs-nav-icon"></i><span class="rs-nav-text">Studio Settings</span>
+          </button>
+          <button data-nav="about" data-tooltip="Help & About" onclick="openAboutModal()" class="nav-item rs-nav-item">
+            <i data-lucide="circle-help" class="w-4 h-4 rs-nav-icon"></i><span class="rs-nav-text">Help &amp; About</span>
           </button>
         </div>
       </nav>
 
-      <div class="p-3 border-t border-white/[0.06] space-y-2.5">
+      <div class="p-2 border-t border-[#2b2e36] space-y-2">
         <button type="button" onclick="openAvatarStudio()"
-          class="w-full flex items-center gap-2.5 p-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] text-left transition">
-          <span id="sidebar-avatar" class="rs-avatar w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-mono font-semibold shrink-0">RS</span>
-          <span class="min-w-0 flex-1 leading-tight">
-            <span id="sidebar-user-name" class="block text-xs font-medium text-zinc-100 truncate">Member</span>
-            <span id="sidebar-user-role" class="block text-[10px] font-mono text-zinc-500 truncate">Member</span>
+          class="w-full flex items-center gap-2 p-1.5 rounded-md hover:bg-[#252830] text-left transition">
+          <span id="sidebar-avatar" class="rs-avatar w-7 h-7 flex items-center justify-center text-[10px] font-semibold shrink-0">RS</span>
+          <span class="rs-hide-collapsed min-w-0 flex-1 leading-tight">
+            <span id="sidebar-user-name" class="block text-[11.5px] font-medium text-zinc-100 truncate">Member</span>
+            <span id="sidebar-user-role" class="block text-[10px] text-zinc-500 truncate">Member</span>
           </span>
-          <i data-lucide="pencil" class="w-3.5 h-3.5 text-zinc-500"></i>
         </button>
 
-        <div class="p-2.5 rounded-lg bg-white/[0.02] border border-white/[0.05] space-y-1.5">
-          <div class="flex items-center justify-between text-[11px]">
-            <span class="text-zinc-400 font-medium">Storage</span>
-            <span id="storage-usage-pct" class="font-mono text-emerald-400">0%</span>
+        <div class="rs-hide-collapsed px-1">
+          <div class="flex items-center justify-between text-[10px] mb-1">
+            <span class="text-zinc-500">Storage</span>
+            <span id="storage-usage-pct" class="font-mono text-zinc-400">0%</span>
           </div>
-          <div class="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
-            <div id="storage-usage-bar" class="h-full rounded-full bg-emerald-500 transition-all" style="width: 0%"></div>
+          <div class="w-full h-1 rounded-full bg-[#252830] overflow-hidden">
+            <div id="storage-usage-bar" class="h-full rounded-full bg-[#f97316] transition-all" style="width: 0%"></div>
           </div>
-          <div id="storage-usage-text" class="text-[10px] font-mono text-zinc-500">0 MB / 1024 MB</div>
+          <div id="storage-usage-text" class="text-[10px] font-mono text-zinc-600 mt-1">0 MB / 1024 MB</div>
         </div>
 
-        <div class="flex items-center justify-between text-xs px-1">
-          <span id="rt-label" class="text-emerald-400 font-medium">Live Sync</span>
-          <div class="flex items-center gap-1">
-            <button type="button" onclick="toggleIntroSound()" class="p-1 text-zinc-500 hover:text-zinc-200" title="Intro sound">
+        <div class="flex items-center justify-between text-[11px] px-1">
+          <span id="rt-label" class="text-emerald-400 font-medium">Live sync</span>
+          <div class="flex items-center gap-0.5">
+            <button type="button" onclick="toggleIntroSound()" class="rs-icon-btn" title="Intro sound" aria-label="Toggle intro sound">
               <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
             </button>
-            <button type="button" onclick="fetchAllData(true)" class="p-1 text-zinc-500 hover:text-zinc-200" title="Refresh">
+            <button type="button" onclick="fetchAllData(true)" class="rs-icon-btn" title="Refresh data" aria-label="Refresh data">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
             </button>
           </div>
@@ -381,85 +401,111 @@
     </aside>
 
     <div class="flex-1 min-w-0 flex flex-col">
-      <header class="sticky top-0 z-20 h-16 bg-[#05070a]/80 backdrop-blur-xl border-b border-white/[0.06] px-4 sm:px-6 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <button type="button" onclick="toggleMobileSidebar(true)" class="lg:hidden p-1.5 text-zinc-400">
-            <i data-lucide="menu" class="w-5 h-5"></i>
+      <header class="rs-topbar sticky top-0 z-20 px-3 sm:px-4 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <button type="button" onclick="toggleMobileSidebar(true)" class="rs-icon-btn lg:hidden" aria-label="Open navigation">
+            <i data-lucide="menu" class="w-4 h-4"></i>
           </button>
           <div class="min-w-0">
-            <h2 id="topbar-title" class="font-display text-sm sm:text-base font-semibold text-white truncate">Overview</h2>
-            <p id="topbar-subtitle" class="hidden sm:block text-[11px] text-zinc-500 truncate">Studio pulse, active work &amp; live feed</p>
+            <div id="breadcrumb" class="rs-breadcrumb">
+              <span>Reptile Studio</span><span>/</span><span id="breadcrumb-page">Overview</span>
+            </div>
+            <h1 id="topbar-title" class="rs-page-title truncate">Overview</h1>
+            <p id="topbar-subtitle" class="hidden text-[11px] text-zinc-500 truncate">Studio pulse, active work &amp; live feed</p>
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="openCommandPalette()"
-            class="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.07] text-[11px] text-zinc-500 transition">
+        <div class="flex items-center gap-1">
+          <button type="button" onclick="openCommandPalette()" class="rs-search-trigger hidden md:inline-flex" title="Search everything (Ctrl+K)">
             <i data-lucide="search" class="w-3.5 h-3.5"></i>
-            <span>Search</span>
-            <kbd class="font-mono text-[9px] px-1 py-0.5 rounded bg-white/[0.06] border border-white/10 text-zinc-400">⌘K</kbd>
+            <span class="hidden xl:inline">Search</span>
+            <kbd class="rs-kbd">Ctrl K</kbd>
           </button>
-          <button type="button" onclick="toggleAIAgentDrawer()"
-            class="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-300 text-xs font-medium flex items-center gap-1.5 transition"
-            title="Open Reptile Studio AI (Ctrl+J)">
-            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-            <span class="hidden sm:inline">Studio AI</span>
-          </button>
-          <button type="button" onclick="openTaskModal()" class="rs-btn-primary text-xs px-3 py-1.5">
-            + New Task
+          <button type="button" onclick="openCommandPalette()" class="rs-icon-btn md:hidden" title="Search" aria-label="Search">
+            <i data-lucide="search" class="w-4 h-4"></i>
           </button>
 
-          <div class="flex items-center gap-1.5 pl-2 ml-1 border-l border-white/[0.07]">
-            <button type="button" onclick="openAvatarStudio()" class="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-white/[0.04] transition" title="Customize avatar">
-              <span id="topbar-avatar" class="rs-avatar w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-mono font-semibold">RS</span>
-              <span class="hidden md:flex flex-col items-start leading-tight">
-                <span id="topbar-user-name" class="text-xs font-medium text-zinc-200">Member</span>
+          <div class="relative">
+            <button type="button" id="notif-btn" onclick="toggleNotifications()" class="rs-icon-btn" title="Notifications" aria-label="Notifications" aria-expanded="false">
+              <i data-lucide="bell" class="w-4 h-4"></i>
+              <span id="notif-count" class="absolute -top-1 -right-0.5 rs-dot-badge hidden">0</span>
+            </button>
+            <div id="notif-panel" class="rs-popover hidden" role="dialog" aria-label="Notifications"></div>
+          </div>
+
+          <button type="button" id="theme-toggle" onclick="toggleTheme()" class="rs-icon-btn" title="Toggle theme" aria-label="Toggle theme">
+            <span id="theme-toggle-icon"></span>
+          </button>
+
+          <button type="button" onclick="toggleAIAgentDrawer()" class="rs-btn" title="Studio AI (Ctrl+J)">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#fb923c]"></i>
+            <span class="hidden sm:inline">Studio AI</span>
+          </button>
+
+          <button type="button" id="page-action" onclick="openTaskModal()" class="rs-btn-primary">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span id="page-action-label" class="hidden sm:inline">New task</span>
+          </button>
+
+          <div class="relative">
+            <button type="button" id="user-menu-btn" onclick="toggleUserMenu()" class="flex items-center gap-1.5 ml-1 pl-1.5 border-l border-[#2b2e36] py-0.5" title="Account menu" aria-expanded="false">
+              <span id="topbar-avatar" class="rs-avatar w-7 h-7 flex items-center justify-center text-[10px] font-semibold">RS</span>
+              <span class="hidden xl:flex flex-col items-start leading-tight">
+                <span id="topbar-user-name" class="text-[11.5px] font-medium text-zinc-200">Member</span>
                 <span id="topbar-user-handle" class="text-[10px] font-mono text-zinc-500">@member</span>
               </span>
+              <i data-lucide="chevron-down" class="w-3 h-3 text-zinc-500"></i>
             </button>
-            <button type="button" onclick="handleSignOut()" class="p-1.5 text-zinc-500 hover:text-red-400" title="Sign Out">
-              <i data-lucide="log-out" class="w-4 h-4"></i>
-            </button>
+            <div id="user-menu" class="rs-popover hidden" style="width:200px" role="menu"></div>
           </div>
         </div>
       </header>
 
-      <main id="main-content" class="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto"></main>
+      <main id="main-content" class="flex-1 p-3 sm:p-5 max-w-[1560px] w-full mx-auto"></main>
+
+      <footer class="px-4 py-3 border-t border-[#2b2e36] text-[10.5px] text-zinc-600 flex flex-wrap items-center justify-between gap-2">
+        <span>Reptile Studio Dev Portal · v2.0</span>
+        <button type="button" onclick="openAboutModal()" class="hover:text-zinc-300">Icons: Icons8 &amp; Simple Icons attribution</button>
+      </footer>
     </div>
   </div>
 
-  <!-- MODAL, COMMAND PALETTE & TOASTS -->
-  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
-    <div id="modal-panel" class="relative w-full max-w-lg bg-[#0a1013] border border-white/[0.08] rounded-2xl shadow-[0_40px_120px_-40px_rgba(0,0,0,0.95)] overflow-hidden my-auto animate-in"></div>
+  <!-- MODALS, PALETTE, AI DRAWER, TOASTS -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center p-4 overflow-y-auto">
+    <div id="modal-panel" class="rs-modal-panel relative w-full max-w-lg overflow-hidden my-auto animate-in"></div>
   </div>
 
-  <div id="cmd-root" class="fixed inset-0 z-50 hidden items-start justify-center pt-[12vh] p-4 bg-black/75 backdrop-blur-sm">
-    <div class="w-full max-w-xl bg-[#0a1013] border border-white/[0.08] rounded-2xl shadow-2xl overflow-hidden animate-in">
-      <div class="flex items-center gap-3 px-4 py-3 border-b border-white/[0.07]">
-        <i data-lucide="search" class="w-4 h-4 text-emerald-400"></i>
-        <input id="cmd-input" type="text" placeholder="Search projects, tasks, bugs..." class="w-full bg-transparent text-sm text-zinc-100 outline-none" />
+  <div id="cmd-root" class="fixed inset-0 z-50 hidden items-start justify-center pt-[12vh] p-4">
+    <div class="w-full max-w-xl rs-modal-panel overflow-hidden animate-in">
+      <div class="flex items-center gap-3 px-3 py-2.5 border-b border-[#2b2e36]">
+        <i data-lucide="search" class="w-4 h-4 text-zinc-500"></i>
+        <input id="cmd-input" type="text" placeholder="Search projects, tasks, ideas, assets, people…"
+          class="w-full bg-transparent text-[13px] text-zinc-100 outline-none" />
+        <kbd class="rs-kbd">Esc</kbd>
       </div>
-      <div id="cmd-results" class="max-h-[55vh] overflow-y-auto p-2 space-y-1"></div>
+      <div id="cmd-results" class="max-h-[56vh] overflow-y-auto p-1.5"></div>
+      <div class="px-3 py-1.5 border-t border-[#2b2e36] text-[10px] text-zinc-600 flex gap-3">
+        <span>↑↓ navigate</span><span>↵ open</span><span>esc close</span>
+      </div>
     </div>
   </div>
 
-  <!-- Reptile Studio AI Drawer -->
   <div id="ai-drawer-root" onclick="if(event.target.id==='ai-drawer-root') closeAIAgentDrawer()"
-    class="fixed inset-0 z-50 hidden justify-end bg-black/60 backdrop-blur-[1px]">
-    <aside id="ai-drawer-body" class="w-full max-w-md h-full bg-[#080c0f] border-l border-white/[0.07] shadow-2xl flex flex-col animate-in"></aside>
+    class="fixed inset-0 z-50 hidden justify-end bg-black/50">
+    <aside id="ai-drawer-body" class="w-full max-w-md h-full rs-drawer shadow-2xl flex flex-col animate-in"></aside>
   </div>
 
   <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"></div>
 
-  <!-- Ordered scripts (no missing functions) -->
-  <script src="js/config.js?v=15"></script>
-  <script src="js/auth.js?v=15"></script>
-  <script src="js/db.js?v=15"></script>
-  <script src="js/viewer.js?v=15"></script>
-  <script src="js/ui.js?v=15"></script>
-  <script src="js/views.js?v=15"></script>
-  <script src="js/ai-agent.js?v=15"></script>
-  <script src="js/app.js?v=15"></script>
+  <script src="js/config.js?v=20"></script>
+  <script src="js/icons.js?v=20"></script>
+  <script src="js/auth.js?v=20"></script>
+  <script src="js/db.js?v=20"></script>
+  <script src="js/viewer.js?v=20"></script>
+  <script src="js/ui.js?v=20"></script>
+  <script src="js/views.js?v=20"></script>
+  <script src="js/ai-agent.js?v=20"></script>
+  <script src="js/app.js?v=20"></script>
 </body>
 
 </html>

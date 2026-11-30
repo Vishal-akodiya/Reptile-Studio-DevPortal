@@ -28,6 +28,9 @@ const db = {
     docs: [],
     assets: [],
     asset_folders: [],
+    ideas: [],
+    idea_votes: [],
+    idea_comments: [],
     announcements: [],
     studio_ai_memories: [],
     comments: [],
@@ -44,6 +47,8 @@ const filters = {
     boardDiscipline: 'All',
     boardAssignee: 'All',
     boardSearch: '',
+    boardPriority: 'All',
+    projectView: 'grid',
     bugProject: 'All',
     bugSeverity: 'All',
     bugStatus: 'All',
@@ -56,6 +61,14 @@ const filters = {
     buildsTab: 'builds',
     docsCategory: 'All',
     myTasksShowDone: false,
+    ideaProject: 'All',
+    ideaCategory: 'All',
+    ideaStatus: 'All',
+    ideaCreator: 'All',
+    ideaSearch: '',
+    ideaSort: 'recent',
+    ideaView: 'grid',
+    ideaPanelId: null,
 };
 
 const PROJECT_STATUSES = ['Pre-Production', 'Prototyping', 'Vertical Slice', 'Alpha', 'Beta', 'Released'];
@@ -69,6 +82,30 @@ const DOC_CATEGORIES = ['GDD', 'GitHub Repo', 'Art / 3D Assets', 'Audio', 'Desig
 const ASSET_TYPES = ['3D Model', 'Texture / Shader', 'Audio / SFX', 'Animation', 'UI / Icon', 'Script / Doc', 'VFX / Other'];
 const ASSET_STATUSES = ['Concept', 'Greybox', 'WIP', 'In-Engine', 'Final'];
 const ANNOUNCEMENT_CATEGORIES = ['General', 'Milestone', 'Urgent', 'Release'];
+
+const IDEA_CATEGORIES = [
+    'New Game Concept', 'Gameplay Mechanic', 'Story Idea', 'Horror Event', 'Character Idea',
+    'Environment Idea', 'Level Design', 'Visual Improvement', 'Audio Idea', 'UI/UX Idea',
+    'Technical Improvement', 'Unity Tool', 'Optimization', 'Marketing Idea',
+    'Studio Improvement', 'Experimental Feature', 'Other',
+];
+const IDEA_STATUSES = ['New', 'Under Discussion', 'Under Review', 'Approved', 'Planned', 'In Development', 'Implemented', 'Rejected', 'Archived'];
+const IDEA_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
+const IDEA_DIFFICULTY = ['Easy', 'Medium', 'Hard', 'Epic'];
+const IDEA_IMPACT = ['Small', 'Moderate', 'Major', 'Studio-changing'];
+const IDEA_APPROVED_STATUSES = ['Approved', 'Planned', 'In Development'];
+
+function ideaCategoryIcon(category = '') {
+    const map = {
+        'New Game Concept': 'rocket', 'Gameplay Mechanic': 'target', 'Story Idea': 'file',
+        'Horror Event': 'alert', 'Character Idea': 'user', 'Environment Idea': 'layers',
+        'Level Design': 'grid', 'Visual Improvement': 'palette', 'Audio Idea': 'audio',
+        'UI/UX Idea': 'sidebar', 'Technical Improvement': 'code', 'Unity Tool': 'box',
+        'Optimization': 'power', 'Marketing Idea': 'megaphone', 'Studio Improvement': 'settings',
+        'Experimental Feature': 'sparkles', 'Other': 'bulb',
+    };
+    return map[category] || 'bulb';
+}
 
 function isHardcodedConfig() {
     const url = (SUPABASE_URL || '').trim();
